@@ -118,11 +118,13 @@ export function extractExplicitMemory(text) {
     return { title, content, category: 'general', importance: 4 }
   }
 
+  // Corrections replace the prior durable preference with the same canonical title.
+  const preferenceSource = source.replace(/^(?:更正(?:一下)?|更新(?:一下)?|修改(?:一下)?)[，,:：\\s]*/u, '')
   // Capture only clear, durable preference statements; do not infer from one-off requests.
-  const durable = /^(?:(?:以后|今后|从现在起|往后)(?:的)?(?:所有)?(?:回答|回复|交流)?[，,：:\s]*(?:请)?)?(?:请)?(?:默认|始终|都|统一)?(?:使用|采用|用)(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出|交流)?[。！!]?$/u.test(source)
-    || /^(?:我)?(?:偏好|更喜欢|习惯)(?:使用|用)?\s*(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出)?[。！!]?$/u.test(source)
+  const durable = /^(?:(?:以后|今后|从现在起|往后)(?:的)?(?:所有)?(?:回答|回复|交流)?[，,：:\s]*(?:请)?)?(?:请)?(?:默认|始终|都|统一)?(?:使用|采用|用)(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出|交流)?[。！!]?$/u.test(preferenceSource)
+    || /^(?:我)?(?:偏好|更喜欢|习惯)(?:使用|用)?\s*(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出)?[。！!]?$/u.test(preferenceSource)
   if (!durable) return null
-  const language = /(?:简体中文|繁体中文|中文|英文|英语|日文|日语)/u.test(source)
+  const language = /(?:简体中文|繁体中文|中文|英文|英语|日文|日语)/u.test(preferenceSource)
   const title = language ? '回答语言偏好' : '回答格式偏好'
-  return { title, content: source, category: 'preference', importance: 4 }
+  return { title, content: preferenceSource, category: 'preference', importance: 4 }
 }

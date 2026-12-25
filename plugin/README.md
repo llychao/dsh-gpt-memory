@@ -32,7 +32,7 @@ If the repository is already present, enter its directory and run only the secon
 3. DSH-Go lifecycle events expose metadata, not transcript text. For ordinary durable facts, the model uses memory_save based on the tool description. The plugin does not secretly read session logs or run a background model.
 4. Plugin-private storage has a 1 MiB per-plugin quota; this implementation caps memories at 500.
 5. Plugin code runs with engine-level permissions. This project does not read credentials or make external network requests. Data stays on-device, but this version does not provide end-to-end encryption.
-6. This is the first native-plugin implementation. Automatic retrieval, explicit remember-request capture and the management panel still require end-to-end validation on real DSH-Go 2.2.0 and 2.3.3 devices.
+6. User-reported device smoke test: the plugin loaded, saved a memory, and retrieved it in a subsequent question. The exact app version used was not recorded. Broader lifecycle, upgrade/migration, and long-session validation remain outstanding.
 
 ## Development
 

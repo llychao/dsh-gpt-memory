@@ -81,6 +81,33 @@ export async function saveMemory(storage, input = {}) {
   return next
 }
 
+export async function importMemoryBackup(storage, raw) {
+  let backup
+  try { backup = typeof raw === 'string' ? JSON.parse(raw) : raw } catch { throw new TypeError('备份不是有效的 JSON') }
+  if (!backup || backup.schemaVersion !== 2 || !Array.isArray(backup.memories)) throw new TypeError('不支持的记忆备份格式')
+  if (backup.memories.length > MAX_MEMORIES) throw new RangeError('备份超过500条记忆上限')
+  const incoming = backup.memories
+  for (const item of incoming) {
+    if (!item || typeof item.id !== 'string' || !clean(item.id, 80) || !clean(item.title, MAX_TITLE) || !clean(item.content, MAX_CONTENT)) {
+      throw new TypeError('备份包含无效记忆；未导入任何内容')
+    }
+  }
+  const current = await listMemories(storage)
+  const merged = [...current]
+  for (const rawItem of incoming) {
+    const item = normalizeStoredMemories([rawItem])[0]
+    const byId = merged.findIndex((entry) => entry.id === item.id)
+    const byTitle = byId < 0 ? merged.findIndex((entry) => entry.category === item.category && normalizeMemoryText(entry.title) === normalizeMemoryText(item.title)) : -1
+    const index = byId >= 0 ? byId : byTitle
+    if (index >= 0) merged[index] = { ...merged[index], ...item, id: merged[index].id, createdAt: merged[index].createdAt || item.createdAt }
+    else merged.push(item)
+  }
+  if (merged.length > MAX_MEMORIES) throw new RangeError('导入后会超过500条记忆上限；未导入任何内容')
+  merged.sort((a, b) => b.updatedAt - a.updatedAt)
+  await storage.set(STORAGE_KEY, merged)
+  return { imported: incoming.length, total: merged.length }
+}
+
 export async function deleteMemory(storage, id) {
   const key = clean(id, 80)
   if (!key) return false

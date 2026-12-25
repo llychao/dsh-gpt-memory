@@ -176,7 +176,7 @@ test('rejects duplicate ids and oversized fields in backups atomically', async (
   const oversized = { schemaVersion: 2, memories: [
     { id: 'too-long', title: '标题'.repeat(51), content: '内容' }
   ] }
-  await assert.rejects(importMemoryBackup(storage, oversized), /无效或超长/)
+  await assert.rejects(importMemoryBackup(storage, oversized), /无效记忆字段或字段超长/)
   const all = await listMemories(storage)
   assert.equal(all.length, 1)
   assert.equal(all[0].id, local.id)

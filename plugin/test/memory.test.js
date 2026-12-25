@@ -175,3 +175,10 @@ test('detects preference conflicts across different titles in the same topic', a
   assert.equal(all[0].title, '回复语言')
   assert.match(all[0].content, /简体中文/)
 })
+
+test('curated Chinese and English synonyms improve recall without embedding dependencies', async () => {
+  const storage = fakeStorage()
+  await saveMemory(storage, { title: 'DSH-Go 原生插件', category: 'project', content: '在安卓手机上安装和使用扩展。' })
+  const results = await searchMemories(storage, 'Android 扩展', 5)
+  assert.ok(results.some((item) => item.title === 'DSH-Go 原生插件'))
+})

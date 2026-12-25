@@ -65,7 +65,7 @@ function registerTools(ctx, storage) {
           category: { type: 'string', required: true }, content: { type: 'string', required: true }
         } } }
       } },
-      render: (_args, value) => plain(value.candidates.map((m) => '[' + m.id + '] ' + m.title + '：' + m.content).join('\\n') || '没有找到匹配的记忆；未执行删除。')
+      render: (_args, value) => plain(value.candidates.map((m) => '[' + m.id + '] ' + m.title + '：' + m.content).join('\n') || '没有找到匹配的记忆；未执行删除。')
     },
     execute: async (args) => {
       const candidates = await searchMemories(storage, args.query, 20)

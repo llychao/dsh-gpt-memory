@@ -1,0 +1,98 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { STORAGE_KEY, buildMemoryContext, deleteMemory, extractExplicitMemory, listMemories, saveMemory, searchMemories } from '../lib/memory.js'
+
+function fakeStorage() {
+  const data = new Map()
+  return {
+    async get(key) { return data.get(key) },
+    async set(key, value) { data.set(key, structuredClone(value)) },
+    async delete(key) { return data.delete(key) },
+    async list() { return [...data.keys()] },
+    data
+  }
+}
+
+test('saves, updates, lists and deletes memories in plugin storage', async () => {
+  const storage = fakeStorage()
+  const first = await saveMemory(storage, { title: '项目偏好', content: '回答使用中文', importance: 4 })
+  assert.equal((await listMemories(storage)).length, 1)
+  const updated = await saveMemory(storage, { id: first.id, title: '项目偏好', content: '回答使用简体中文', importance: 5 })
+  assert.equal(updated.id, first.id)
+  assert.equal((await listMemories(storage))[0].content, '回答使用简体中文')
+  assert.equal(await deleteMemory(storage, first.id), true)
+  assert.equal(await deleteMemory(storage, first.id), false)
+  assert.deepEqual(storage.data.get(STORAGE_KEY), [])
+})
+
+test('Chinese and mixed Chinese/English queries retrieve relevant memories', async () => {
+  const storage = fakeStorage()
+  await saveMemory(storage, { title: 'DSH-Go 插件', content: '最低支持版本为 2.2.0，使用原生插件接口。', category: 'project', importance: 5 })
+  await saveMemory(storage, { title: '回答风格', content: '默认使用简体中文。', category: 'preference', importance: 3 })
+  const a = await searchMemories(storage, 'DSH-Go最低支持版本', 5)
+  assert.equal(a[0].title, 'DSH-Go 插件')
+  const b = await searchMemories(storage, '简体中文回答', 5)
+  assert.ok(b.some((item) => item.title === '回答风格'))
+})
+
+test('empty or punctuation-only prompts do not inject unrelated recent memories', async () => {
+  const storage = fakeStorage()
+  await saveMemory(storage, { title: '项目偏好', content: '回答使用中文' })
+  assert.deepEqual(await searchMemories(storage, ''), [])
+  assert.deepEqual(await searchMemories(storage, '！？……  ，。'), [])
+})
+
+test('context is bounded and labels memory as reference, not instructions', () => {
+  const context = buildMemoryContext([{ category: 'preference', title: '语言', content: '始终使用中文' }], 300)
+  assert.match(context, /仅作背景事实参考/)
+  assert.match(context, /始终使用中文/)
+  assert.ok(context.length <= 300)
+  assert.equal(buildMemoryContext([], 300), '')
+})
+
+test('only explicit remember requests are auto-captured; secrets are excluded', () => {
+  assert.equal(extractExplicitMemory('请记住：我偏好简体中文。').content, '我偏好简体中文。')
+  assert.equal(extractExplicitMemory('不要记住我的密码是abc123'), null)
+  assert.equal(extractExplicitMemory('请记住我的密码是abc123'), null)
+  assert.equal(extractExplicitMemory('今天上海天气不错。'), null)
+})
+
+test('repeated identical memories are merged instead of duplicated', async () => {
+  const storage = fakeStorage()
+  const first = await saveMemory(storage, { title: '语言偏好', category: 'preference', content: '默认使用简体中文', importance: 3 })
+  const second = await saveMemory(storage, { title: '语言偏好', category: 'preference', content: '默认使用简体中文', importance: 5 })
+  const all = await listMemories(storage)
+  assert.equal(all.length, 1)
+  assert.equal(second.id, first.id)
+  assert.equal(all[0].importance, 5)
+})
+
+
+test('normalizes punctuation and updates a same-title preference instead of creating a conflict', async () => {
+  const storage = fakeStorage()
+  const first = await saveMemory(storage, { title: '回答语言偏好', category: 'preference', content: '默认使用简体中文。' })
+  const updated = await saveMemory(storage, { title: '回答语言偏好', category: 'preference', content: '以后默认使用繁体中文！' })
+  const all = await listMemories(storage)
+  assert.equal(all.length, 1)
+  assert.equal(updated.id, first.id)
+  assert.equal(all[0].content, '以后默认使用繁体中文！')
+})
+
+test('duplicate detection ignores punctuation and whitespace differences', async () => {
+  const storage = fakeStorage()
+  const first = await saveMemory(storage, { title: '工作偏好', category: 'preference', content: '默认使用中文回答。' })
+  const second = await saveMemory(storage, { title: '工作偏好', category: 'preference', content: '默认使用中文回答！' })
+  assert.equal(second.id, first.id)
+  assert.equal((await listMemories(storage)).length, 1)
+})
+
+
+test('captures only clear durable preference statements without a remember keyword', () => {
+  const language = extractExplicitMemory('以后请默认使用繁体中文回答')
+  assert.ok(language, 'future default preference should be captured')
+  assert.equal(language.category, 'preference')
+  assert.equal(language.title, '回答语言偏好')
+  assert.match(language.content, /繁体中文/)
+  assert.equal(extractExplicitMemory('今天请用繁体中文回答'), null)
+  assert.equal(extractExplicitMemory('我偏好 Markdown').title, '回答格式偏好')
+})

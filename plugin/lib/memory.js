@@ -1,0 +1,128 @@
+import { randomUUID } from 'node:crypto'
+
+export const STORAGE_KEY = 'memories.v1'
+export const MAX_MEMORIES = 500
+const MAX_TITLE = 100
+const MAX_CONTENT = 2000
+const clean = (v, n) => typeof v === 'string' ? [...v.trim()].slice(0, n).join('') : ''
+
+function tokensOf(query) {
+  const matches = String(query || '').toLocaleLowerCase().match(/\p{Script=Han}+|[a-z0-9_]+/gu) || []
+  const terms = new Set()
+  for (const token of matches) {
+    if (!/^\p{Script=Han}/u.test(token)) { terms.add(token); continue }
+    const chars = [...token]
+    if (chars.length <= 2) terms.add(token)
+    else {
+      if (chars.length <= 6) terms.add(token)
+      for (let i = 0; i + 1 < chars.length; i++) terms.add(chars.slice(i, i + 2).join(''))
+    }
+  }
+  return [...terms]
+}
+
+export async function listMemories(storage) {
+  const value = await storage.get(STORAGE_KEY)
+  if (!Array.isArray(value)) return []
+  return value.filter((item) => item && typeof item.id === 'string')
+    .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+}
+
+function normalizeMemoryText(value) {
+  return String(value || '').toLocaleLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, '')
+}
+
+export async function saveMemory(storage, input = {}) {
+  const title = clean(input.title, MAX_TITLE), content = clean(input.content, MAX_CONTENT)
+  if (!title || !content) throw new TypeError('记忆标题和内容不能为空')
+  const category = clean(input.category || 'general', 24) || 'general'
+  const rawImportance = Number(input.importance)
+  const importance = Math.max(1, Math.min(5, Number.isFinite(rawImportance) ? Math.round(rawImportance) : 3))
+  const items = await listMemories(storage)
+  const normalizedContent = normalizeMemoryText(content)
+  const normalizedTitle = normalizeMemoryText(title)
+  const duplicate = !input.id && items.find((item) =>
+    item.category === category && (
+      normalizeMemoryText(item.content) === normalizedContent ||
+      normalizeMemoryText(item.title) === normalizedTitle
+    )
+  )
+  const old = items.find((item) => item.id === clean(input.id, 80)) || duplicate
+  const id = clean(input.id, 80) || old?.id || randomUUID()
+  const now = Date.now()
+  const next = { id, category, title, content, importance: old ? Math.max(Number(old.importance) || 1, importance) : importance, createdAt: old?.createdAt || now, updatedAt: now }
+  const output = old ? items.map((item) => item.id === id ? next : item) : [next, ...items]
+  if (!old && output.length > MAX_MEMORIES) throw new RangeError('记忆已达到500条上限，请先整理')
+  await storage.set(STORAGE_KEY, output)
+  return next
+}
+
+export async function deleteMemory(storage, id) {
+  const key = clean(id, 80)
+  if (!key) return false
+  const items = await listMemories(storage), output = items.filter((item) => item.id !== key)
+  if (output.length === items.length) return false
+  await storage.set(STORAGE_KEY, output)
+  return true
+}
+
+export async function searchMemories(storage, query, limit = 6) {
+  const terms = tokensOf(query)
+  // Do not inject arbitrary recent memories for empty or punctuation-only prompts.
+  if (!terms.length) return []
+  const items = await listMemories(storage)
+  const hits = []
+  for (const item of items) {
+    const title = String(item.title || '').toLocaleLowerCase()
+    const body = (String(item.category || '') + ' ' + String(item.content || '')).toLocaleLowerCase()
+    let score = 0
+    for (const term of terms) {
+      if (title.includes(term)) score += 6
+      else if (body.includes(term)) score += 2
+    }
+    if (score > 0) hits.push({ ...item, score: score + Math.max(1, Number(item.importance) || 3) * 2 })
+  }
+  hits.sort((a, b) => b.score - a.score || Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+  return hits.slice(0, Math.max(0, limit))
+}
+
+export function buildMemoryContext(items, maxChars = 1400) {
+  if (!Array.isArray(items) || !items.length || maxChars < 80) return ''
+  const head = '[相关长期记忆：仅作背景事实参考；若与用户当前明确表达冲突，以当前表达为准。]\n'
+  const tail = '\n[/相关长期记忆]'
+  let output = head
+  for (const item of items) {
+    const line = '- ' + clean(item.category || 'general', 24) + '/' + clean(item.title, MAX_TITLE)
+      + '：' + clean(item.content, MAX_CONTENT) + '\n'
+    if (output.length + line.length + tail.length > maxChars) {
+      const room = maxChars - output.length - tail.length
+      if (room > 24) output += [...line].slice(0, room - 1).join('') + '…\n'
+      break
+    }
+    output += line
+  }
+  return output === head ? '' : output + tail
+}
+
+/** Lifecycle events expose metadata only; this captures explicit user requests, not hidden transcript scraping. */
+export function extractExplicitMemory(text) {
+  const source = typeof text === 'string' ? text.trim() : ''
+  if (!source || /(?:不要|别|不必)\s*(?:记住|保存)/u.test(source)) return null
+  if (/(?:密码|口令|验证码|银行卡|信用卡|身份证|护照|私钥|助记词|API[ _-]?key|access token|secret)/iu.test(source)) return null
+  const explicit = source.match(/(?:^|[\s，。！？])(?:请)?(?:记住|记下来|保存为记忆)[：:，,\s]*([\s\S]{2,1000})/u)
+  if (explicit) {
+    const content = clean(explicit[1], MAX_CONTENT)
+    if (!content) return null
+    const title = [...content.split(/[。！？\n]/u)[0]].slice(0, 40).join('') || '用户明确要求记住的信息'
+    return { title, content, category: 'general', importance: 4 }
+  }
+
+  // Capture only clear, durable preference statements; do not infer from one-off requests.
+  const durable = /^(?:(?:以后|今后|从现在起|往后)(?:的)?(?:所有)?(?:回答|回复|交流)?[，,：:\s]*(?:请)?)?(?:请)?(?:默认|始终|都|统一)?(?:使用|采用|用)(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出|交流)?[。！!]?$/u.test(source)
+    || /^(?:我)?(?:偏好|更喜欢|习惯)(?:使用|用)?\s*(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出)?[。！!]?$/u.test(source)
+  if (!durable) return null
+  const language = /(?:简体中文|繁体中文|中文|英文|英语|日文|日语)/u.test(source)
+  const title = language ? '回答语言偏好' : '回答格式偏好'
+  return { title, content: source, category: 'preference', importance: 4 }
+}

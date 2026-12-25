@@ -33,7 +33,7 @@
 3. DSH-Go 生命周期事件只广播元数据，不包含对话正文。普通长期信息由模型调用 `memory_save` 保存；插件不会偷偷读取会话日志，也不会在后台运行额外模型。
 4. 私有 KV 存储每插件总配额为 1 MiB，记忆条数上限 500。
 5. 插件不读取凭据、不发起外部网络请求。记忆保存在设备本地，但当前版本未提供端到端加密。
-6. DSH-Go 2.2.0 / 2.3.3 的真实设备端到端验证仍待完成。
+6. User-reported device smoke test passed: the plugin loaded, saved a memory, and retrieved it in a subsequent question. The exact app version was not recorded; broader lifecycle, upgrade/migration, and long-session validation remain outstanding.
 
 ## 开发测试
 

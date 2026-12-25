@@ -76,7 +76,7 @@ String memoryContext = MemoryStore.buildContext(
 
 ## 构建要求
 
-`android/` 目录是一个 Android Library 模块。
+本仓库提供 Android Library 模块，供 Android 宿主应用集成。
 
 当前配置面向：
 - Android Gradle Plugin 8.x。

@@ -81,7 +81,7 @@ function normalizeMemoryText(value) {
     .replace(/[\s\p{P}\p{S}]+/gu, '')
 }
 
-const SENSITIVE_PATTERN = /(?:密码|口令|验证码|短信码|银行卡|信用卡|身份证|护照|私钥|助记词|恢复短语|密码短语|(?:^|\\W)(?:password|passwd|passcode|otp|verification code|bank account|credit card|debit card|social security|passport|private key|seed phrase|recovery phrase|mnemonic|api[ _-]?key|access token|refresh token|bearer token|secret)(?:$|\\W))/iu
+const SENSITIVE_PATTERN = /(?:密码|口令|验证码|短信码|银行卡|信用卡|身份证|护照|私钥|助记词|恢复短语|密码短语|password|passwd|passcode|otp|verification code|bank account|credit card|debit card|social security|passport|private key|seed phrase|recovery phrase|mnemonic|api[ _-]?key|access token|refresh token|bearer token|secret)/iu
 
 export async function saveMemory(storage, input = {}) {
   const title = clean(input.title, MAX_TITLE), content = clean(input.content, MAX_CONTENT)

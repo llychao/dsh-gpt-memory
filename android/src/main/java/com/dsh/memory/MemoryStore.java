@@ -163,33 +163,30 @@ public final class MemoryStore {
     }
 
     /**
-     * Chinese prompts commonly contain no whitespace. Split CJK runs into overlapping
-     * bigrams while retaining short phrases, so a natural-language question can recall
-     * memories without requiring an external tokenizer or network service.
+     * Chinese prompts commonly contain no whitespace. Tokenize contiguous CJK runs into
+     * overlapping bigrams, while keeping Latin/digit runs intact. This also handles mixed
+     * inputs such as "iPhone手机" without dropping the final Latin character or splitting
+     * an English product name into single-character noise.
      */
     private static List<String> queryTerms(String query) {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
-        String[] chunks = query.split("\\s+");
-        for (String chunk : chunks) {
-            if (chunk.isEmpty()) continue;
-            boolean hasCjk = false;
-            for (int i = 0; i < chunk.length(); i++) {
-                char ch = chunk.charAt(i);
-                if (ch >= '\u4e00' && ch <= '\u9fff') { hasCjk = true; break; }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("[\\u4e00-\\u9fff]+|[a-z0-9_]+")
+                .matcher(query);
+        while (matcher.find()) {
+            String token = matcher.group();
+            boolean cjk = token.charAt(0) >= '\\u4e00' && token.charAt(0) <= '\\u9fff';
+            if (!cjk) {
+                out.add(token);
+                continue;
             }
-            if (!hasCjk) {
-                out.add(chunk);
-            } else if (chunk.length() <= 2) {
-                out.add(chunk);
-            } else {
-                if (chunk.length() <= 6) out.add(chunk);
-                for (int i = 0; i + 1 < chunk.length(); i++) {
-                    char a = chunk.charAt(i), b = chunk.charAt(i + 1);
-                    boolean aCjk = a >= '\u4e00' && a <= '\u9fff';
-                    boolean bCjk = b >= '\u4e00' && b <= '\u9fff';
-                    if (aCjk && bCjk) out.add(chunk.substring(i, i + 2));
-                    else if (!aCjk && !Character.isWhitespace(a)) out.add(String.valueOf(a));
-                }
+            if (token.length() <= 2) {
+                out.add(token);
+                continue;
+            }
+            if (token.length() <= 6) out.add(token);
+            for (int i = 0; i + 1 < token.length(); i++) {
+                out.add(token.substring(i, i + 2));
             }
         }
         return new ArrayList<>(out);

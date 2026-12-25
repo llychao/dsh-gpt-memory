@@ -117,12 +117,17 @@ export async function importMemoryBackup(storage, raw) {
   if (!backup || backup.schemaVersion !== 2 || !Array.isArray(backup.memories)) throw new TypeError('不支持的记忆备份格式')
   if (backup.memories.length > MAX_MEMORIES) throw new RangeError('备份超过500条记忆上限')
   const incoming = backup.memories
+  const seenIds = new Set()
   for (const item of incoming) {
-    if (!item || typeof item.id !== 'string' || !clean(item.id, 80) || !clean(item.title, MAX_TITLE) || !clean(item.content, MAX_CONTENT)) {
-      
-      throw new TypeError('备份包含无效记忆；未导入任何内容')
+    if (!item || typeof item.id !== 'string' || !item.id.trim() || item.id.trim().length > 80 ||
+      typeof item.title !== 'string' || !item.title.trim() || [...item.title.trim()].length > MAX_TITLE ||
+      typeof item.content !== 'string' || !item.content.trim() || [...item.content.trim()].length > MAX_CONTENT) {
+      throw new TypeError('备份包含无效或超长记忆字段；未导入任何内容')
     }
-    if (SENSITIVE_PATTERN.test(String(item.title) + ' ' + String(item.content))) throw new TypeError('备份包含疑似敏感凭据；未导入任何内容')
+    const id = item.id.trim()
+    if (seenIds.has(id)) throw new TypeError('备份包含重复记忆 ID；未导入任何内容')
+    seenIds.add(id)
+    if (SENSITIVE_PATTERN.test(item.title + ' ' + item.content)) throw new TypeError('备份包含疑似敏感凭据；未导入任何内容')
   }
   const current = await listMemories(storage)
   const merged = [...current]

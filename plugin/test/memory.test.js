@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { STORAGE_KEY, buildMemoryContext, deleteMemory, extractExplicitMemory, listMemories, saveMemory, searchMemories } from '../lib/memory.js'
+import { LEGACY_STORAGE_KEY, STORAGE_KEY, buildMemoryContext, deleteMemory, extractExplicitMemory, listMemories, saveMemory, searchMemories } from '../lib/memory.js'
 
 function fakeStorage() {
   const data = new Map()
@@ -110,4 +110,34 @@ test('captures only clear durable preference statements without a remember keywo
   const correction = extractExplicitMemory('更正：以后请默认使用简体中文回答')
   assert.ok(correction)
   assert.equal(correction.content, '以后请默认使用简体中文回答')
+})
+
+
+test('migrates v1 memories to v2 and keeps the legacy backup intact', async () => {
+  const storage = fakeStorage()
+  const legacy = [{
+    id: 'legacy-1',
+    title: '回答偏好',
+    content: '默认使用简体中文',
+    category: 'preference',
+    importance: 4,
+    createdAt: 100,
+    updatedAt: 200
+  }, { invalid: true }]
+  await storage.set(LEGACY_STORAGE_KEY, legacy)
+
+  const migrated = await listMemories(storage)
+  assert.equal(migrated.length, 1)
+  assert.equal(migrated[0].id, 'legacy-1')
+  assert.equal(migrated[0].content, '默认使用简体中文')
+  assert.deepEqual(storage.data.get(STORAGE_KEY), migrated)
+  assert.deepEqual(storage.data.get(LEGACY_STORAGE_KEY), legacy)
+})
+
+test('uses an existing v2 store without restoring stale v1 data', async () => {
+  const storage = fakeStorage()
+  await storage.set(LEGACY_STORAGE_KEY, [{ id: 'old', title: '旧记忆', content: '旧内容' }])
+  await storage.set(STORAGE_KEY, [])
+  assert.deepEqual(await listMemories(storage), [])
+  assert.deepEqual(storage.data.get(LEGACY_STORAGE_KEY), [{ id: 'old', title: '旧记忆', content: '旧内容' }])
 })

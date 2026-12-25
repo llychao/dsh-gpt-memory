@@ -13,7 +13,7 @@ A local-first long-term memory plugin for DSH-Go. It stores durable preferences,
 - Local persistence through DSH-Go's plugin-private KV storage; memory is not uploaded to an external service.
 - After permission is granted, a before-send hook retrieves up to six relevant memories and appends them to the outgoing user message as clearly labeled context.
 - Retrieval combines Chinese bigrams, English tokens, relevance scoring and curated Chinese/English synonym expansion; it is lightweight lexical retrieval, not vector/embedding search.
-- Explicit “remember this” requests are captured automatically. Passwords, authentication codes, payment credentials, government IDs and private keys are excluded from this automatic path.
+- Explicit “remember this” requests are captured automatically. Passwords, authentication codes, payment credentials, government IDs and private keys are rejected on automatic capture, manual saves and backup imports.
 - Model-facing tools: `memory_save`, `memory_search`, `memory_forget_candidates`, `memory_list`, `memory_export`, `memory_import`, and `memory_delete`.
 - Clear corrections to supported durable preferences update the existing canonical preference; language, format and response-style preferences also reconcile across differing titles to reduce conflicts.
 - Safe forget flow: `memory_forget_candidates` is read-only; the model must show exact matches and obtain the user's confirmation before deleting a selected id.

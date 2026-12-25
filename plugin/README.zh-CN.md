@@ -21,7 +21,8 @@
 在 DSH-Go 的 Terminal 中执行：
 
     git clone https://github.com/llychao/dsh-gpt-memory.git
-    dsh plugin --profile web add ./dsh-gpt-memory/plugin
+    cd dsh-gpt-memory
+    dsh plugin --profile web add "$PWD/plugin"
 
 如果仓库已存在，先进入仓库目录再执行第二条命令。安装后在 DSH-Go 插件管理中启用“长期记忆”，并按提示明确授权发送前处理能力。插件目录需要保留；更新插件代码后重启本机 DSH 引擎。
 

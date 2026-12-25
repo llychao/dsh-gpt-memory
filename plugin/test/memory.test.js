@@ -89,6 +89,7 @@ test('duplicate detection ignores punctuation and whitespace differences', async
 
 test('captures only clear durable preference statements without a remember keyword', () => {
   const language = extractExplicitMemory('以后请默认使用繁体中文回答')
+  assert.ok(language, 'future default preference should be captured')
   assert.equal(language.category, 'preference')
   assert.equal(language.title, '回答语言偏好')
   assert.match(language.content, /繁体中文/)

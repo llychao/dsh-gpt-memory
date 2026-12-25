@@ -164,3 +164,14 @@ test('rejects invalid backups atomically', async () => {
   assert.equal((await listMemories(storage)).length, 1)
   assert.equal((await listMemories(storage))[0].id, local.id)
 })
+
+test('detects preference conflicts across different titles in the same topic', async () => {
+  const storage = fakeStorage()
+  const first = await saveMemory(storage, { title: '语言设置', category: 'preference', content: '以后默认使用繁体中文回答' })
+  const updated = await saveMemory(storage, { title: '回复语言', category: 'preference', content: '以后默认使用简体中文回答' })
+  const all = await listMemories(storage)
+  assert.equal(all.length, 1)
+  assert.equal(updated.id, first.id)
+  assert.equal(all[0].title, '回复语言')
+  assert.match(all[0].content, /简体中文/)
+})

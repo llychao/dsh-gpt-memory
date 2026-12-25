@@ -163,6 +163,11 @@ export async function searchMemories(storage, query, limit = 6) {
       if (title.includes(term)) score += 6
       else if (body.includes(term)) score += 2
     }
+    const normalizedQuery = normalizeMemoryText(query)
+    const normalizedTitle = normalizeMemoryText(title)
+    const normalizedBody = normalizeMemoryText(body)
+    if (normalizedQuery.length >= 3 && normalizedTitle.includes(normalizedQuery)) score += 12
+    else if (normalizedQuery.length >= 4 && normalizedBody.includes(normalizedQuery)) score += 5
     if (score > 0) hits.push({ ...item, score: score + Math.max(1, Number(item.importance) || 3) * 2 })
   }
   hits.sort((a, b) => b.score - a.score || Number(b.updatedAt || 0) - Number(a.updatedAt || 0))

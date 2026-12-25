@@ -26,7 +26,7 @@ Data is stored in app-private preferences but is NOT encrypted in this starter r
 See [Architecture](docs/ARCHITECTURE.md) and [Integration](docs/INTEGRATION.md).
 
 ## Build
-The `android/` directory is an Android library module. Include it from an Android Gradle project using Android Gradle Plugin 8.x and compile SDK 35.
+This repository provides an Android library module for integration into a host Android application. Include it from an Android Gradle project using Android Gradle Plugin 8.x and compile SDK 35.
 
 ## License
 No open-source license has been selected. All rights reserved by the repository owner unless a license is added.

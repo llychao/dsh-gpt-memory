@@ -165,6 +165,24 @@ test('rejects invalid backups atomically', async () => {
   assert.equal((await listMemories(storage))[0].id, local.id)
 })
 
+test('rejects duplicate ids and oversized fields in backups atomically', async () => {
+  const storage = fakeStorage()
+  const local = await saveMemory(storage, { title: '本机记忆', content: '必须完整保留' })
+  const duplicateIds = { schemaVersion: 2, memories: [
+    { id: 'same-id', title: '第一条', content: '内容一' },
+    { id: 'same-id', title: '第二条', content: '内容二' }
+  ] }
+  await assert.rejects(importMemoryBackup(storage, duplicateIds), /重复记忆 ID/)
+  const oversized = { schemaVersion: 2, memories: [
+    { id: 'too-long', title: '标题'.repeat(51), content: '内容' }
+  ] }
+  await assert.rejects(importMemoryBackup(storage, oversized), /无效或超长/)
+  const all = await listMemories(storage)
+  assert.equal(all.length, 1)
+  assert.equal(all[0].id, local.id)
+  assert.equal(all[0].content, '必须完整保留')
+})
+
 test('detects preference conflicts across different titles in the same topic', async () => {
   const storage = fakeStorage()
   const first = await saveMemory(storage, { title: '语言设置', category: 'preference', content: '以后默认使用繁体中文回答' })

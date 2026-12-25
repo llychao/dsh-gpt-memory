@@ -31,7 +31,7 @@ function tokensOf(query) {
   ]
   const seed = [...terms]
   for (const group of synonymGroups) {
-    if (group.some((word) => seed.some((term) => term.includes(word) || word.includes(term)))) {
+    if (group.some((word) => seed.some((term) => term === word || (term.length >= 3 && word.includes(term)) || (word.length >= 3 && term.includes(word))))) {
       for (const word of group) terms.add(word.toLocaleLowerCase())
     }
   }

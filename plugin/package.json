@@ -1,7 +1,7 @@
 {
   "name": "dsh-gpt-memory",
   "version": "0.2.0",
-  "private": true,
+  "private": false,
   "description": "Local-first long-term memory plugin for DSH-Go 2.2.0 and newer.",
   "type": "module",
   "main": "lib/index.js",

@@ -121,15 +121,16 @@ public final class MemoryStore {
         List<Item> all = all(c), hits = new ArrayList<>();
         String q = normalize(query);
         if (q.isEmpty()) return all.subList(0, Math.min(all.size(), Math.max(0, limit)));
-        String[] terms = q.split("\\s+");
+        List<String> terms = queryTerms(q);
         final java.util.Map<String, Integer> scores = new java.util.HashMap<>();
         for (Item x : all) {
-            String hay = normalize(x.category + " " + x.title + " " + x.content);
+            String title = normalize(x.title);
+            String body = normalize(x.category + " " + x.content);
             int score = 0;
             for (String term : terms) {
                 if (term.length() < 1) continue;
-                if (normalize(x.title).contains(term)) score += 5;
-                else if (hay.contains(term)) score += 2;
+                if (title.contains(term)) score += 6;
+                else if (body.contains(term)) score += 2;
             }
             if (score > 0) { score += x.importance * 2; scores.put(x.id, score); hits.add(x); }
         }
@@ -159,6 +160,39 @@ public final class MemoryStore {
         }
         if (out.length() == "DSH记忆（仅供相关时使用）：\n".length()) return "";
         return out.toString();
+    }
+
+    /**
+     * Chinese prompts commonly contain no whitespace. Split CJK runs into overlapping
+     * bigrams while retaining short phrases, so a natural-language question can recall
+     * memories without requiring an external tokenizer or network service.
+     */
+    private static List<String> queryTerms(String query) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        String[] chunks = query.split("\\s+");
+        for (String chunk : chunks) {
+            if (chunk.isEmpty()) continue;
+            boolean hasCjk = false;
+            for (int i = 0; i < chunk.length(); i++) {
+                char ch = chunk.charAt(i);
+                if (ch >= '\\u4e00' && ch <= '\\u9fff') { hasCjk = true; break; }
+            }
+            if (!hasCjk) {
+                out.add(chunk);
+            } else if (chunk.length() <= 2) {
+                out.add(chunk);
+            } else {
+                if (chunk.length() <= 6) out.add(chunk);
+                for (int i = 0; i + 1 < chunk.length(); i++) {
+                    char a = chunk.charAt(i), b = chunk.charAt(i + 1);
+                    boolean aCjk = a >= '\\u4e00' && a <= '\\u9fff';
+                    boolean bCjk = b >= '\\u4e00' && b <= '\\u9fff';
+                    if (aCjk && bCjk) out.add(chunk.substring(i, i + 2));
+                    else if (!aCjk && !Character.isWhitespace(a)) out.add(String.valueOf(a));
+                }
+            }
+        }
+        return new ArrayList<>(out);
     }
 
     private static Item item(JSONObject o) {

@@ -1,36 +1,40 @@
-# DSH GPT Memory
+# DSH GPT Memory — native DSH-Go plugin
 
-[简体中文](README.zh-CN.md) | English
+A local-first long-term memory plugin for DSH-Go. It stores durable preferences, facts and project constraints, then retrieves relevant memories before a new message is sent.
 
-**An AI long-term memory plugin project for DSH-Go.** Its goal is to let DSH-Go retain user-approved, durable information and retrieve relevant memories in later conversations, reducing repeated input and unnecessary chat-history tokens.
+## Compatibility
 
-This repository currently provides the Android local-memory foundation for the plugin. **Full integration with DSH-Go's chat flow is not complete yet.** Automatic extraction from conversations, retrieval during later chats, and injection into AI prompts still need to be connected to DSH-Go's actual AI request pipeline.
+- **Minimum DSH-Go app version: 2.2.0**
+- Tested against the shared native plugin API in DSH-Go 2.2.0 and 2.3.3.
+- Uses DSH engine 0.3.0-rc.2 APIs. The app version and DSH engine version are separate version numbers.
 
-## Implemented
-- App-private SharedPreferences persistence; up to 500 records.
-- Create, update, list, search and delete records.
-- Keyword retrieval with title weighting and importance ranking.
-- Compact context assembly with an approximate token budget.
-- Optional Android memory-manager Activity.
-- No network calls or automatic uploads.
+## Features
 
-## Not implemented yet
-Automatic extraction of durable memories from DSH-Go chats, automatic retrieval in later conversations, automatic prompt injection, semantic/vector retrieval, encryption at rest, cross-device sync and conflict resolution, intelligent deduplication and confidence scoring.
+- Local persistence through DSH-Go's plugin-private KV storage; memory is not uploaded to an external service.
+- After permission is granted, a before-send hook retrieves up to six relevant memories and appends them to the outgoing user message as clearly labeled context.
+- Explicit “remember this” requests are captured automatically. Passwords, authentication codes, payment credentials, government IDs and private keys are excluded from this automatic path.
+- Model-facing tools: `memory_save`, `memory_search`, `memory_list`, and `memory_delete`.
+- Native management panel to review memories and delete individual entries. Updating an entry is supported by calling `memory_save` with its existing id.
 
-Once integrated, the plugin should extract durable memories at appropriate points and add only memories relevant to the current question to the model context, rather than sending the entire memory store on every request.
+## Install on Android (no computer required)
 
-## Quick use
-Call `MemoryStore.save(context, null, category, title, content, importance)`, then call `MemoryStore.buildContext(context, currentQuestion, maxTokens)` before constructing a model prompt. Include only relevant returned text.
+Run in the DSH-Go Terminal:
 
-The default estimator assumes roughly four characters per token. This is only an approximation, not a model tokenizer. Production integrations should use the target model tokenizer and reserve room for system instructions and the current message.
+    git clone https://github.com/llychao/dsh-gpt-memory.git
+    dsh plugin --profile web add ./dsh-gpt-memory/plugin
 
-## Privacy
-Data is stored in app-private preferences but is **not encrypted** in this starter release. Never store passwords, API keys, payment credentials or authentication tokens. Clearing app data or uninstalling the host app removes these records.
+If the repository is already present, enter its directory and run only the second command. Keep the plugin directory in place. Restart the on-device DSH engine after changing plugin code.
 
-See [Architecture](docs/ARCHITECTURE.md) and [Integration](docs/INTEGRATION.md).
+## Important boundaries
 
-## Build
-The memory foundation is currently provided as an Android Library module for integration into DSH-Go. It targets Android Gradle Plugin 8.x and compile SDK 35.
+1. The before-send hook is opt-in and disabled until the user grants permission.
+2. Context is appended to the outgoing user message; it does not modify a hidden System Prompt.
+3. DSH-Go lifecycle events expose metadata, not transcript text. Ordinary durable facts are saved when the model calls `memory_save`; the plugin does not secretly read session logs or run a background model.
+4. Plugin-private storage has a 1 MiB per-plugin quota; this implementation caps memories at 500.
+5. The plugin does not read credentials or make external network requests. Data stays on-device, but this version does not provide end-to-end encryption.
+6. Device-level end-to-end validation on DSH-Go 2.2.0 and 2.3.3 is still required.
 
-## License
-No open-source license has been selected. All rights reserved by the repository owner unless a license is added.
+## Development
+
+    cd plugin
+    npm test

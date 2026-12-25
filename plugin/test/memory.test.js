@@ -95,4 +95,7 @@ test('captures only clear durable preference statements without a remember keywo
   assert.match(language.content, /繁体中文/)
   assert.equal(extractExplicitMemory('今天请用繁体中文回答'), null)
   assert.equal(extractExplicitMemory('我偏好 Markdown').title, '回答格式偏好')
+  const correction = extractExplicitMemory('更正：以后请默认使用简体中文回答')
+  assert.ok(correction)
+  assert.equal(correction.content, '以后请默认使用简体中文回答')
 })

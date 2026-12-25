@@ -175,7 +175,7 @@ public final class MemoryStore {
             boolean hasCjk = false;
             for (int i = 0; i < chunk.length(); i++) {
                 char ch = chunk.charAt(i);
-                if (ch >= '\\u4e00' && ch <= '\\u9fff') { hasCjk = true; break; }
+                if (ch >= '\u4e00' && ch <= '\u9fff') { hasCjk = true; break; }
             }
             if (!hasCjk) {
                 out.add(chunk);
@@ -185,8 +185,8 @@ public final class MemoryStore {
                 if (chunk.length() <= 6) out.add(chunk);
                 for (int i = 0; i + 1 < chunk.length(); i++) {
                     char a = chunk.charAt(i), b = chunk.charAt(i + 1);
-                    boolean aCjk = a >= '\\u4e00' && a <= '\\u9fff';
-                    boolean bCjk = b >= '\\u4e00' && b <= '\\u9fff';
+                    boolean aCjk = a >= '\u4e00' && a <= '\u9fff';
+                    boolean bCjk = b >= '\u4e00' && b <= '\u9fff';
                     if (aCjk && bCjk) out.add(chunk.substring(i, i + 2));
                     else if (!aCjk && !Character.isWhitespace(a)) out.add(String.valueOf(a));
                 }

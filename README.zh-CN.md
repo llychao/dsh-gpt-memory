@@ -24,7 +24,7 @@
     cd dsh-gpt-memory
     dsh plugin --profile web add "$PWD/plugin"
 
-如果仓库已存在，先进入仓库目录后只需执行安装命令。若报错提示 profile bundle `plugin` 未安装，先执行 `dsh plugin --profile web install`，完成后再重试 add 命令。插件目录需要保留；更新插件代码后重启本机 DSH 引擎。
+如果仓库已存在，先进入仓库目录后执行安装命令。若报错明确提示 profile bundle `plugin` 未安装，先执行 `dsh plugin --profile web install`，完成后再重试 `add` 命令。若报错提示 profile bundle `plugin` 未安装，先执行 `dsh plugin --profile web install`，完成后再重试 add 命令。插件目录需要保留；更新插件代码后重启本机 DSH 引擎。
 
 ## 重要说明
 

@@ -121,15 +121,16 @@ public final class MemoryStore {
         List<Item> all = all(c), hits = new ArrayList<>();
         String q = normalize(query);
         if (q.isEmpty()) return all.subList(0, Math.min(all.size(), Math.max(0, limit)));
-        String[] terms = q.split("\\s+");
+        List<String> terms = queryTerms(q);
         final java.util.Map<String, Integer> scores = new java.util.HashMap<>();
         for (Item x : all) {
-            String hay = normalize(x.category + " " + x.title + " " + x.content);
+            String title = normalize(x.title);
+            String body = normalize(x.category + " " + x.content);
             int score = 0;
             for (String term : terms) {
                 if (term.length() < 1) continue;
-                if (normalize(x.title).contains(term)) score += 5;
-                else if (hay.contains(term)) score += 2;
+                if (title.contains(term)) score += 6;
+                else if (body.contains(term)) score += 2;
             }
             if (score > 0) { score += x.importance * 2; scores.put(x.id, score); hits.add(x); }
         }
@@ -159,6 +160,36 @@ public final class MemoryStore {
         }
         if (out.length() == "DSH记忆（仅供相关时使用）：\n".length()) return "";
         return out.toString();
+    }
+
+    /**
+     * Chinese prompts commonly contain no whitespace. Tokenize contiguous Han runs into
+     * overlapping bigrams, while keeping Latin/digit runs intact. This handles mixed
+     * inputs such as "iPhone手机" without dropping characters or splitting product names.
+     */
+    private static List<String> queryTerms(String query) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("[\\p{IsHan}]+|[a-z0-9_]+")
+                .matcher(query);
+        while (matcher.find()) {
+            String token = matcher.group();
+            boolean han = Character.UnicodeScript.of(token.codePointAt(0))
+                    == Character.UnicodeScript.HAN;
+            if (!han) {
+                out.add(token);
+                continue;
+            }
+            if (token.length() <= 2) {
+                out.add(token);
+                continue;
+            }
+            if (token.length() <= 6) out.add(token);
+            for (int i = 0; i + 1 < token.length(); i++) {
+                out.add(token.substring(i, i + 2));
+            }
+        }
+        return new ArrayList<>(out);
     }
 
     private static Item item(JSONObject o) {

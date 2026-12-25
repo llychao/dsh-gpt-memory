@@ -19,27 +19,27 @@ A local-first long-term memory plugin for DSH-Go. It stores durable preferences,
 - Model-facing tools: memory_save, memory_search, memory_list, and memory_delete.
 - Native management panel to review memories and delete individual entries. Updating an entry is supported by calling memory_save with its existing id.
 
-## Install directly from GitHub (no local clone)
+## Installation
 
-Run this in the DSH-Go Terminal:
+### Option 1: Install directly from GitHub (available now)
+
+Run in the DSH-Go Terminal:
 
     dsh plugin --profile web add "git+https://github.com/llychao/dsh-gpt-memory.git#main&path:/plugin"
 
-DSH fetches the plugin subdirectory from GitHub through its package manager. You do not need to run `git clone` or keep a source checkout on the device. The target host must have Git installed and be able to reach GitHub.
+DSH fetches the plugin from this repository's `plugin/` subdirectory. No manual clone or local checkout is required. The host needs Git and access to GitHub.
 
-To install a reviewed, immutable revision, replace `main` with its full commit SHA. The plugin code is fetched remotely; memories remain in DSH-Go's plugin-private local storage.
+For a reproducible install, replace `main` with a reviewed full commit SHA. Memory data remains in DSH-Go's plugin-private local storage.
 
-## Install from npm (after publication)
+### Option 2: Install from npm (after publication)
 
-The npm distribution is being prepared but has not been published yet. After publication, install by package name:
+The npm package is being prepared but **has not been published yet**. After public publication, install by name:
 
     dsh plugin --profile web add dsh-gpt-memory
 
-Do not use the npm command until the public package is published.
+Do not use the npm command until publication is announced. Both methods use the same plugin code and keep memory data locally on-device.
 
-## Install from a local source directory (development)
-
-For contributors testing unreleased code:
+### Development install (local source)
 
     git clone https://github.com/llychao/dsh-gpt-memory.git
     cd dsh-gpt-memory/plugin
@@ -47,30 +47,8 @@ For contributors testing unreleased code:
     npm test
     dsh plugin --profile web add "$PWD"
 
-A source-directory install links the local folder, so keep it in place. Restart the on-device DSH engine after changing plugin code.
+A local source install links that directory. Keep it in place and restart the DSH engine after code changes.
 
-## Install from a local source directory (development)
-
-For contributors testing unreleased code:
-
-    git clone https://github.com/llychao/dsh-gpt-memory.git
-    cd dsh-gpt-memory/plugin
-    npm install --ignore-scripts
-    npm test
-    dsh plugin --profile web add "$PWD"
-
-A source-directory install links the local folder, so keep it in place. Restart the on-device DSH engine after changing plugin code.
-## Install from source (development)
-
-For contributors testing unreleased code, use a local checkout:
-
-    git clone https://github.com/llychao/dsh-gpt-memory.git
-    cd dsh-gpt-memory/plugin
-    npm install --ignore-scripts
-    npm test
-    dsh plugin --profile web add "$PWD"
-
-A source-directory install links the local folder, so keep it in place. Restart the on-device DSH engine after changing plugin code.
 ## Important boundaries
 
 1. The before-send hook is opt-in and disabled until the user grants permission.

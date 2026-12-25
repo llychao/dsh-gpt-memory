@@ -51,6 +51,15 @@ export async function listMemories(storage) {
   return migrated
 }
 
+function preferenceTopic(item) {
+  if (item?.category !== 'preference') return ''
+  const text = normalizeMemoryText(String(item.title || '') + String(item.content || ''))
+  if (/(简体中文|繁体中文|中文|英文|英语|日文|日语|回答语言|回复语言)/u.test(text)) return 'language'
+  if (/(markdown|表格|列表|项目符号|格式偏好|输出格式)/iu.test(text)) return 'format'
+  if (/(简洁|详细|简短|展开|解释深度|回答风格)/u.test(text)) return 'style'
+  return ''
+}
+
 function normalizeMemoryText(value) {
   return String(value || '').toLocaleLowerCase()
     .replace(/[\s\p{P}\p{S}]+/gu, '')
@@ -65,10 +74,12 @@ export async function saveMemory(storage, input = {}) {
   const items = await listMemories(storage)
   const normalizedContent = normalizeMemoryText(content)
   const normalizedTitle = normalizeMemoryText(title)
+  const incomingTopic = preferenceTopic({ category, title, content })
   const duplicate = !input.id && items.find((item) =>
     item.category === category && (
       normalizeMemoryText(item.content) === normalizedContent ||
-      normalizeMemoryText(item.title) === normalizedTitle
+      normalizeMemoryText(item.title) === normalizedTitle ||
+      (incomingTopic && preferenceTopic(item) === incomingTopic)
     )
   )
   const old = items.find((item) => item.id === clean(input.id, 80)) || duplicate

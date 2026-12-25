@@ -28,6 +28,11 @@ export async function listMemories(storage) {
     .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
 }
 
+function normalizeMemoryText(value) {
+  return String(value || '').toLocaleLowerCase()
+    .replace(/[\\s\\p{P}\\p{S}]+/gu, '')
+}
+
 export async function saveMemory(storage, input = {}) {
   const title = clean(input.title, MAX_TITLE), content = clean(input.content, MAX_CONTENT)
   if (!title || !content) throw new TypeError('记忆标题和内容不能为空')
@@ -36,7 +41,12 @@ export async function saveMemory(storage, input = {}) {
   const importance = Math.max(1, Math.min(5, Number.isFinite(rawImportance) ? Math.round(rawImportance) : 3))
   const items = await listMemories(storage)
   const id = clean(input.id, 80) || randomUUID()
-  const old = items.find((item) => item.id === id), now = Date.now()
+  const normalizedContent = normalizeMemoryText(content)
+  const duplicate = !input.id && items.find((item) =>
+    item.category === category && normalizeMemoryText(item.content) === normalizedContent
+  )
+  const old = items.find((item) => item.id === id) || duplicate
+  const now = Date.now()
   const next = { id, category, title, content, importance, createdAt: old?.createdAt || now, updatedAt: now }
   const output = old ? items.map((item) => item.id === id ? next : item) : [next, ...items]
   if (!old && output.length > MAX_MEMORIES) throw new RangeError('记忆已达到500条上限，请先整理')

@@ -30,9 +30,29 @@ Run this in the DSH-Go Terminal:
 
     dsh plugin --profile web add "git+https://github.com/llychao/dsh-gpt-memory.git#main&path:/plugin"
 
-DSH downloads the plugin package from the GitHub repository through its package manager. You do not need to run `git clone` or keep a source checkout on the device. The target host must have Git installed and be able to reach GitHub.
+DSH fetches the plugin subdirectory from GitHub through its package manager. You do not need to run `git clone` or keep a source checkout on the device. The target host must have Git installed and be able to reach GitHub.
 
-To install a specific reviewed revision, replace `main` with its full commit SHA. Memory data remains in DSH-Go's plugin-private local storage; installing plugin code remotely does not upload memories.
+To install a reviewed, immutable revision, replace `main` with its full commit SHA. The plugin code is fetched remotely; memories remain in DSH-Go's plugin-private local storage.
+
+## Install from npm (after publication)
+
+The npm distribution is being prepared but has not been published yet. After publication, the package can be installed by name:
+
+    dsh plugin --profile web add dsh-gpt-memory
+
+Do not use the npm command until the public package is published. npm distribution and GitHub installation use the same plugin code and local memory storage.
+
+## Install from a local source directory (development)
+
+For contributors testing unreleased code:
+
+    git clone https://github.com/llychao/dsh-gpt-memory.git
+    cd dsh-gpt-memory/plugin
+    npm install --ignore-scripts
+    npm test
+    dsh plugin --profile web add "$PWD"
+
+A source-directory install links the local folder, so keep it in place. Restart the on-device DSH engine after changing plugin code.
 
 ## Install from a local source directory (development)
 

@@ -1,0 +1,46 @@
+name: Build GitHub remote-install package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Pack prebuilt plugin
+        id: pack
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/plugin-package"
+          PACK_JSON="$(npm pack ./plugin --json --ignore-scripts --pack-destination "$RUNNER_TEMP/plugin-package")"
+          FILENAME="$(node -e 'const p=JSON.parse(process.argv[1]); process.stdout.write(p[0].filename)' "$PACK_JSON")"
+          cp "$RUNNER_TEMP/plugin-package/$FILENAME" "$GITHUB_WORKSPACE/$FILENAME"
+          echo "filename=$FILENAME" >> "$GITHUB_OUTPUT"
+
+      - name: Publish tarball to install branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_FILE: ${{ steps.pack.outputs.filename }}
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan install-artifacts
+          git rm -rf .
+          git add "$PACKAGE_FILE"
+          git commit -m "chore: publish remote-install package"
+          git push --force "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git" HEAD:install-artifacts

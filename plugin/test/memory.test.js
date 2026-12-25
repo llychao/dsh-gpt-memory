@@ -87,6 +87,18 @@ test('duplicate detection ignores punctuation and whitespace differences', async
 })
 
 
+test('a natural-language correction updates the existing preference instead of duplicating it', async () => {
+  const storage = fakeStorage()
+  const first = extractExplicitMemory('以后请默认使用繁体中文回答')
+  const correction = extractExplicitMemory('更正：以后请默认使用简体中文回答')
+  assert.ok(first && correction)
+  const saved = await saveMemory(storage, first)
+  const updated = await saveMemory(storage, correction)
+  assert.equal(updated.id, saved.id)
+  assert.equal((await listMemories(storage)).length, 1)
+  assert.match((await listMemories(storage))[0].content, /简体中文/)
+})
+
 test('captures only clear durable preference statements without a remember keyword', () => {
   const language = extractExplicitMemory('以后请默认使用繁体中文回答')
   assert.ok(language, 'future default preference should be captured')

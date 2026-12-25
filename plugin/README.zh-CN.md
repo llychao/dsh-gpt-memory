@@ -25,20 +25,27 @@
 - 版本迁移：从 `memories.v1` 迁移到 `memories.v2`，保留旧值作为回滚备份。
 - 原生管理面板：查看并删除单条记忆；编辑可通过 `memory_save` 携带现有 ID 更新。面板内搜索和批量操作尚未实现。
 
-## 从 npm 安装（正式发布后）
+## 直接从 GitHub 远程安装（无需手动下载源码）
 
-插件发布到公共 npm registry 后，在 DSH-Go 当前使用的设备或主机上执行：
+在 DSH-Go 的 Terminal 中执行：
 
-    dsh plugin --profile web add dsh-gpt-memory
+    dsh plugin --profile web add "git+https://github.com/llychao/dsh-gpt-memory.git#main&path:/plugin"
 
-发布新版本后，使用以下命令更新：
+DSH 会通过包管理器从 GitHub 获取插件目录并安装。无需手动执行 `git clone`，也不需要在设备上保留源码仓库。目标设备/主机需要安装 Git，并能够访问 GitHub。
 
-    dsh plugin --profile web update dsh-gpt-memory
+如需安装经过审核的固定版本，可将 `main` 替换为完整的 Git commit SHA。远程获取的是插件代码；记忆数据仍保存在 DSH-Go 插件私有的本地存储中，不会因此上传记忆。
 
-DSH 会自动下载并管理插件，不需要手动 clone 源码，也不需要在设备上保留源码仓库。记忆数据仍保存在 DSH-Go 插件私有的本地存储中。
+## 从本地源码目录安装（开发测试）
 
-> 注意：npm 正式发布尚未完成；发布前上述命令暂不可用。
+开发者测试尚未发布的代码时：
 
+    git clone https://github.com/llychao/dsh-gpt-memory.git
+    cd dsh-gpt-memory/plugin
+    npm install --ignore-scripts
+    npm test
+    dsh plugin --profile web add "$PWD"
+
+本地源码目录安装会链接本地文件夹，因此必须保留该目录。修改插件代码后，需要重启设备上的 DSH 引擎。
 ## 从源码安装（开发测试）
 
 开发者测试尚未发布的代码时，使用本地源码目录：

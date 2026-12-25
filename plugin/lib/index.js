@@ -30,7 +30,7 @@ function registerTools(ctx, storage) {
   }))
   ctx.tools.register(defineTool({
     name: 'memory_search', host: 'independent',
-    description: 'Search local long-term memories relevant to the current user request. Use before answering when past preferences, project decisions, or constraints may matter.',
+    description: 'Search local long-term memories relevant to the current user request. Use before answering when past preferences, project decisions, or constraints may matter. For a request to forget something, search first and show the exact matching memory; do not delete until the user confirms.',
     parameters: {
       query: { type: 'string', required: true, description: 'Natural-language query; Chinese and mixed Chinese/English are supported.' },
       limit: { type: 'integer', description: 'Maximum matches, 1 to 20; default 6.' }
@@ -72,7 +72,7 @@ function registerTools(ctx, storage) {
   }))
   ctx.tools.register(defineTool({
     name: 'memory_delete', host: 'independent',
-    description: 'Delete a saved long-term memory by its exact id. Confirm the user wants deletion before using this tool.',
+    description: 'Delete a saved long-term memory by its exact id. Use only after the user clearly confirms deletion of the specific memory shown by memory_search or memory_list. For vague forget requests, ask which match they mean; never delete all memories unless explicitly requested.',
     parameters: { id: { type: 'string', required: true, description: 'Exact memory id from memory_list or memory_search.' } },
     output: {
       schema: { type: 'object', additionalProperties: false, properties: {

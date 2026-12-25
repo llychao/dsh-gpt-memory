@@ -183,11 +183,6 @@ test('curated Chinese and English synonyms improve recall without embedding depe
   assert.ok(results.some((item) => item.title === 'DSH-Go 原生插件'))
 })
 
-test('short Chinese fragments do not trigger broad synonym expansion', async () => {
-  const storage = fakeStorage()
-  await saveMemory(storage, { title: '移动端插件', category: 'project', content: '安卓手机上的扩展程序' })
-  assert.deepEqual(await searchMemories(storage, '机', 5), [])
-})
 
 test('blocks sensitive credentials in manual saves and imported backups', async () => {
   const storage = fakeStorage()

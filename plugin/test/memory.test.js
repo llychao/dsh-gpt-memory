@@ -35,6 +35,13 @@ test('Chinese and mixed Chinese/English queries retrieve relevant memories', asy
   assert.ok(b.some((item) => item.title === '回答风格'))
 })
 
+test('empty or punctuation-only prompts do not inject unrelated recent memories', async () => {
+  const storage = fakeStorage()
+  await saveMemory(storage, { title: '项目偏好', content: '回答使用中文' })
+  assert.deepEqual(await searchMemories(storage, ''), [])
+  assert.deepEqual(await searchMemories(storage, '！？……  ，。'), [])
+})
+
 test('context is bounded and labels memory as reference, not instructions', () => {
   const context = buildMemoryContext([{ category: 'preference', title: '语言', content: '始终使用中文' }], 300)
   assert.match(context, /仅作背景事实参考/)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LEGACY_STORAGE_KEY, STORAGE_KEY, buildMemoryContext, deleteMemory, extractExplicitMemory, listMemories, saveMemory, searchMemories } from '../lib/memory.js'
+import { LEGACY_STORAGE_KEY, STORAGE_KEY, buildMemoryContext, deleteMemory, extractExplicitMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from '../lib/memory.js'
 
 function fakeStorage() {
   const data = new Map()
@@ -140,4 +140,27 @@ test('uses an existing v2 store without restoring stale v1 data', async () => {
   await storage.set(STORAGE_KEY, [])
   assert.deepEqual(await listMemories(storage), [])
   assert.deepEqual(storage.data.get(LEGACY_STORAGE_KEY), [{ id: 'old', title: '旧记忆', content: '旧内容' }])
+})
+
+test('imports validated v2 backups without deleting unrelated local memories', async () => {
+  const storage = fakeStorage()
+  const local = await saveMemory(storage, { title: '本机独有', content: '保留这条' })
+  const backup = { schemaVersion: 2, memories: [
+    { id: 'backup-1', title: '备份偏好', content: '默认中文', category: 'preference', importance: 4, createdAt: 10, updatedAt: 20 }
+  ] }
+  const result = await importMemoryBackup(storage, JSON.stringify(backup))
+  const all = await listMemories(storage)
+  assert.equal(result.imported, 1)
+  assert.equal(result.total, 2)
+  assert.ok(all.some((item) => item.id === local.id))
+  assert.ok(all.some((item) => item.id === 'backup-1'))
+})
+
+test('rejects invalid backups atomically', async () => {
+  const storage = fakeStorage()
+  const local = await saveMemory(storage, { title: '本机记忆', content: '不能丢失' })
+  await assert.rejects(importMemoryBackup(storage, '{"schemaVersion":1,"memories":[]}'), /不支持/)
+  await assert.rejects(importMemoryBackup(storage, JSON.stringify({ schemaVersion: 2, memories: [{ id: 'bad' }] })), /无效记忆/)
+  assert.equal((await listMemories(storage)).length, 1)
+  assert.equal((await listMemories(storage))[0].id, local.id)
 })

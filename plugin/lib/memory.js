@@ -119,7 +119,7 @@ export function extractExplicitMemory(text) {
   }
 
   // Capture only clear, durable preference statements; do not infer from one-off requests.
-  const durable = /^(?:(?:以后|今后|从现在起|往后)(?:的)?(?:所有)?(?:回答|回复|交流)?[，,：:\s]*)?(?:请)?(?:默认|始终|都|统一)?(?:使用|采用|用)(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出|交流)?[。！!]?$/u.test(source)
+  const durable = /^(?:(?:以后|今后|从现在起|往后)(?:的)?(?:所有)?(?:回答|回复|交流)?[，,：:\s]*(?:请)?)?(?:请)?(?:默认|始终|都|统一)?(?:使用|采用|用)(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出|交流)?[。！!]?$/u.test(source)
     || /^(?:我)?(?:偏好|更喜欢|习惯)(?:使用|用)?(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出)?[。！!]?$/u.test(source)
   if (!durable) return null
   const language = /(?:简体中文|繁体中文|中文|英文|英语|日文|日语)/u.test(source)

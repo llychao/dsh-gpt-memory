@@ -110,10 +110,19 @@ export function extractExplicitMemory(text) {
   const source = typeof text === 'string' ? text.trim() : ''
   if (!source || /(?:不要|别|不必)\s*(?:记住|保存)/u.test(source)) return null
   if (/(?:密码|口令|验证码|银行卡|信用卡|身份证|护照|私钥|助记词|API[ _-]?key|access token|secret)/iu.test(source)) return null
-  const match = source.match(/(?:^|[\s，。！？])(?:请)?(?:记住|记下来|保存为记忆)[：:，,\s]*([\s\S]{2,1000})/u)
-  if (!match) return null
-  const content = clean(match[1], MAX_CONTENT)
-  if (!content) return null
-  const title = [...content.split(/[。！？\n]/u)[0]].slice(0, 40).join('') || '用户明确要求记住的信息'
-  return { title, content, category: 'general', importance: 4 }
+  const explicit = source.match(/(?:^|[\s，。！？])(?:请)?(?:记住|记下来|保存为记忆)[：:，,\s]*([\s\S]{2,1000})/u)
+  if (explicit) {
+    const content = clean(explicit[1], MAX_CONTENT)
+    if (!content) return null
+    const title = [...content.split(/[。！？\n]/u)[0]].slice(0, 40).join('') || '用户明确要求记住的信息'
+    return { title, content, category: 'general', importance: 4 }
+  }
+
+  // Capture only clear, durable preference statements; do not infer from one-off requests.
+  const durable = /^(?:(?:以后|今后|从现在起|往后)(?:的)?(?:所有)?(?:回答|回复|交流)?[，,：:\s]*)?(?:请)?(?:默认|始终|都|统一)?(?:使用|采用|用)(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出|交流)?[。！!]?$/u.test(source)
+    || /^(?:我)?(?:偏好|更喜欢|习惯)(?:使用|用)?(?:简体中文|繁体中文|中文|英文|英语|日文|日语|Markdown|表格|列表)(?:回答|回复|输出)?[。！!]?$/u.test(source)
+  if (!durable) return null
+  const language = /(?:简体中文|繁体中文|中文|英文|英语|日文|日语)/u.test(source)
+  const title = language ? '回答语言偏好' : '回答格式偏好'
+  return { title, content: source, category: 'preference', importance: 4 }
 }

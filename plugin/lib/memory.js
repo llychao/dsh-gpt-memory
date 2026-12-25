@@ -122,7 +122,7 @@ export async function importMemoryBackup(storage, raw) {
     if (!item || typeof item.id !== 'string' || !item.id.trim() || item.id.trim().length > 80 ||
       typeof item.title !== 'string' || !item.title.trim() || [...item.title.trim()].length > MAX_TITLE ||
       typeof item.content !== 'string' || !item.content.trim() || [...item.content.trim()].length > MAX_CONTENT) {
-      throw new TypeError('备份包含无效或超长记忆字段；未导入任何内容')
+      throw new TypeError('备份包含无效记忆字段或字段超长；未导入任何内容')
     }
     const id = item.id.trim()
     if (seenIds.has(id)) throw new TypeError('备份包含重复记忆 ID；未导入任何内容')

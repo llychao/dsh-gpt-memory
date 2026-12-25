@@ -1,0 +1,11 @@
+plugins {
+    id 'com.android.library' version '8.6.1'
+}
+android {
+    namespace 'com.dsh.memory'
+    compileSdk 35
+    defaultConfig {
+        minSdk 24
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+}

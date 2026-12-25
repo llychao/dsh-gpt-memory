@@ -1,5 +1,8 @@
 # DSH GPT Memory（DSH-Go 原生记忆插件）
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+
 把长期记忆安装到 DSH-Go。插件以本地优先方式保存稳定偏好、事实和项目约束，并在发送新消息前检索相关记忆。
 
 ## 兼容性

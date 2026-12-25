@@ -101,7 +101,7 @@ function registerTools(ctx, storage) {
         exportedAt: { type: 'string', required: true },
         json: { type: 'string', required: true }
       } },
-      render: (_args, value) => plain('已生成本地记忆备份（' + value.count + ' 条）。请复制并妥善保存以下 JSON：\\n' + value.json)
+      render: (_args, value) => plain('已生成本地记忆备份（' + value.count + ' 条）。请复制并妥善保存以下 JSON：\n' + value.json)
     },
     execute: async () => {
       const memories = await listMemories(storage)

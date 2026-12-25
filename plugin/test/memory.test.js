@@ -56,3 +56,13 @@ test('only explicit remember requests are auto-captured; secrets are excluded', 
   assert.equal(extractExplicitMemory('请记住我的密码是abc123'), null)
   assert.equal(extractExplicitMemory('今天上海天气不错。'), null)
 })
+
+test('repeated identical memories are merged instead of duplicated', async () => {
+  const storage = fakeStorage()
+  const first = await saveMemory(storage, { title: '语言偏好', category: 'preference', content: '默认使用简体中文', importance: 3 })
+  const second = await saveMemory(storage, { title: '语言偏好', category: 'preference', content: '默认使用简体中文', importance: 5 })
+  const all = await listMemories(storage)
+  assert.equal(all.length, 1)
+  assert.equal(second.id, first.id)
+  assert.equal(all[0].importance, 5)
+})

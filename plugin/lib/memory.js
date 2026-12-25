@@ -81,7 +81,7 @@ function normalizeMemoryText(value) {
     .replace(/[\s\p{P}\p{S}]+/gu, '')
 }
 
-const SENSITIVE_PATTERN = /(?:密码|口令|验证码|银行卡|信用卡|身份证|护照|私钥|助记词|API[ _-]?key|access token|secret)/iu
+const SENSITIVE_PATTERN = /(?:密码|口令|验证码|短信码|银行卡|信用卡|身份证|护照|私钥|助记词|恢复短语|密码短语|(?:^|\\W)(?:password|passwd|passcode|otp|verification code|bank account|credit card|debit card|social security|passport|private key|seed phrase|recovery phrase|mnemonic|api[ _-]?key|access token|refresh token|bearer token|secret)(?:$|\\W))/iu
 
 export async function saveMemory(storage, input = {}) {
   const title = clean(input.title, MAX_TITLE), content = clean(input.content, MAX_CONTENT)
@@ -196,7 +196,7 @@ export function buildMemoryContext(items, maxChars = 1400) {
 export function extractExplicitMemory(text) {
   const source = typeof text === 'string' ? text.trim() : ''
   if (!source || /(?:不要|别|不必)\s*(?:记住|保存)/u.test(source)) return null
-  if (/(?:密码|口令|验证码|银行卡|信用卡|身份证|护照|私钥|助记词|API[ _-]?key|access token|secret)/iu.test(source)) return null
+  if (SENSITIVE_PATTERN.test(source)) return null
   const explicit = source.match(/(?:^|[\s，。！？])(?:请)?(?:记住|记下来|保存为记忆)[：:，,\s]*([\s\S]{2,1000})/u)
   if (explicit) {
     const content = clean(explicit[1], MAX_CONTENT)

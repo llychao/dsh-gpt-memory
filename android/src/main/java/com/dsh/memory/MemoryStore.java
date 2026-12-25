@@ -163,20 +163,20 @@ public final class MemoryStore {
     }
 
     /**
-     * Chinese prompts commonly contain no whitespace. Tokenize contiguous CJK runs into
-     * overlapping bigrams, while keeping Latin/digit runs intact. This also handles mixed
-     * inputs such as "iPhone手机" without dropping the final Latin character or splitting
-     * an English product name into single-character noise.
+     * Chinese prompts commonly contain no whitespace. Tokenize contiguous Han runs into
+     * overlapping bigrams, while keeping Latin/digit runs intact. This handles mixed
+     * inputs such as "iPhone手机" without dropping characters or splitting product names.
      */
     private static List<String> queryTerms(String query) {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("[\\u4e00-\\u9fff]+|[a-z0-9_]+")
+                .compile("[\\p{IsHan}]+|[a-z0-9_]+")
                 .matcher(query);
         while (matcher.find()) {
             String token = matcher.group();
-            boolean cjk = token.charAt(0) >= '\\u4e00' && token.charAt(0) <= '\\u9fff';
-            if (!cjk) {
+            boolean han = Character.UnicodeScript.of(token.codePointAt(0))
+                    == Character.UnicodeScript.HAN;
+            if (!han) {
                 out.add(token);
                 continue;
             }

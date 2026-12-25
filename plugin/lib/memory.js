@@ -81,9 +81,12 @@ function normalizeMemoryText(value) {
     .replace(/[\s\p{P}\p{S}]+/gu, '')
 }
 
+const SENSITIVE_PATTERN = /(?:密码|口令|验证码|银行卡|信用卡|身份证|护照|私钥|助记词|API[ _-]?key|access token|secret)/iu
+
 export async function saveMemory(storage, input = {}) {
   const title = clean(input.title, MAX_TITLE), content = clean(input.content, MAX_CONTENT)
   if (!title || !content) throw new TypeError('记忆标题和内容不能为空')
+  if (SENSITIVE_PATTERN.test(title + ' ' + content)) throw new TypeError('内容可能包含敏感凭据，已阻止保存')
   const category = clean(input.category || 'general', 24) || 'general'
   const rawImportance = Number(input.importance)
   const importance = Math.max(1, Math.min(5, Number.isFinite(rawImportance) ? Math.round(rawImportance) : 3))
@@ -116,8 +119,10 @@ export async function importMemoryBackup(storage, raw) {
   const incoming = backup.memories
   for (const item of incoming) {
     if (!item || typeof item.id !== 'string' || !clean(item.id, 80) || !clean(item.title, MAX_TITLE) || !clean(item.content, MAX_CONTENT)) {
+      
       throw new TypeError('备份包含无效记忆；未导入任何内容')
     }
+    if (SENSITIVE_PATTERN.test(String(item.title) + ' ' + String(item.content))) throw new TypeError('备份包含疑似敏感凭据；未导入任何内容')
   }
   const current = await listMemories(storage)
   const merged = [...current]

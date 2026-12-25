@@ -40,12 +40,12 @@ export async function saveMemory(storage, input = {}) {
   const rawImportance = Number(input.importance)
   const importance = Math.max(1, Math.min(5, Number.isFinite(rawImportance) ? Math.round(rawImportance) : 3))
   const items = await listMemories(storage)
-  const id = clean(input.id, 80) || randomUUID()
   const normalizedContent = normalizeMemoryText(content)
   const duplicate = !input.id && items.find((item) =>
     item.category === category && normalizeMemoryText(item.content) === normalizedContent
   )
-  const old = items.find((item) => item.id === id) || duplicate
+  const old = items.find((item) => item.id === clean(input.id, 80)) || duplicate
+  const id = clean(input.id, 80) || old?.id || randomUUID()
   const now = Date.now()
   const next = { id, category, title, content, importance: old ? Math.max(Number(old.importance) || 1, importance) : importance, createdAt: old?.createdAt || now, updatedAt: now }
   const output = old ? items.map((item) => item.id === id ? next : item) : [next, ...items]

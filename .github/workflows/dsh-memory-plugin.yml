@@ -5,6 +5,8 @@ on:
     branches: [main, "feature/**"]
     paths:
       - "plugin/**"
+      - "README.md"
+      - "README.zh-CN.md"
       - ".github/workflows/dsh-memory-plugin.yml"
   pull_request:
     paths:

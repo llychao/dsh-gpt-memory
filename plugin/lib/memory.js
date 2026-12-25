@@ -19,6 +19,22 @@ function tokensOf(query) {
       for (let i = 0; i + 1 < chars.length; i++) terms.add(chars.slice(i, i + 2).join(''))
     }
   }
+  const synonymGroups = [
+    ['手机', '移动端', '安卓', 'android'],
+    ['插件', '扩展', 'plugin'],
+    ['记忆', '长期记忆', '偏好', 'memory'],
+    ['语言', '中文', '简体中文', '繁体中文', '回答语言'],
+    ['格式', 'markdown', '表格', '列表', '输出格式'],
+    ['项目', '工程', '仓库', '代码库', 'project', 'repository'],
+    ['删除', '忘记', '清除', '移除', 'forget', 'delete'],
+    ['备份', '导出', '恢复', '导入', 'backup', 'restore']
+  ]
+  const seed = [...terms]
+  for (const group of synonymGroups) {
+    if (group.some((word) => seed.some((term) => term.includes(word) || word.includes(term)))) {
+      for (const word of group) terms.add(word.toLocaleLowerCase())
+    }
+  }
   return [...terms]
 }
 

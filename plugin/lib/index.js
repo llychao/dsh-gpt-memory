@@ -1,5 +1,5 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { buildMemoryContext, deleteMemory, extractExplicitMemory, listMemories, saveMemory, searchMemories } from './memory.js'
+import { buildMemoryContext, deleteMemory, extractExplicitMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
 
 export const name = 'dsh-gpt-memory'
 export const inject = ['tools']
@@ -107,6 +107,21 @@ function registerTools(ctx, storage) {
       const memories = await listMemories(storage)
       return { count: memories.length, exportedAt: new Date().toISOString(), json: JSON.stringify({ schemaVersion: 2, memories }, null, 2) }
     }
+  }))
+  ctx.tools.register(defineTool({
+    name: 'memory_import', host: 'independent',
+    description: 'Restore a user-provided JSON backup created by memory_export. Validate the entire backup before writing; merge records without deleting unrelated local memories. Only import when the user explicitly asks to restore this backup. Never request or import secrets.',
+    parameters: {
+      json: { type: 'string', required: true, description: 'The complete JSON backup exported by memory_export.' }
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: false, properties: {
+        imported: { type: 'integer', required: true },
+        total: { type: 'integer', required: true }
+      } },
+      render: (_args, value) => plain('备份已合并：导入 ' + value.imported + ' 条，当前共 ' + value.total + ' 条；原有其他记忆未删除。')
+    },
+    execute: async (args) => importMemoryBackup(storage, args.json)
   }))
   ctx.tools.register(defineTool({
     name: 'memory_delete', host: 'independent',

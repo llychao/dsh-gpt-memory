@@ -92,6 +92,23 @@ function registerTools(ctx, storage) {
     }
   }))
   ctx.tools.register(defineTool({
+    name: 'memory_export', host: 'independent',
+    description: 'Export all local long-term memories as a JSON backup for the user to copy and store securely. This is read-only and does not upload data anywhere. Never include secrets; memories are already filtered at capture time, but review the export before sharing.',
+    parameters: {},
+    output: {
+      schema: { type: 'object', additionalProperties: false, properties: {
+        count: { type: 'integer', required: true },
+        exportedAt: { type: 'string', required: true },
+        json: { type: 'string', required: true }
+      } },
+      render: (_args, value) => plain('已生成本地记忆备份（' + value.count + ' 条）。请复制并妥善保存以下 JSON：\\n' + value.json)
+    },
+    execute: async () => {
+      const memories = await listMemories(storage)
+      return { count: memories.length, exportedAt: new Date().toISOString(), json: JSON.stringify({ schemaVersion: 2, memories }, null, 2) }
+    }
+  }))
+  ctx.tools.register(defineTool({
     name: 'memory_delete', host: 'independent',
     description: 'Delete a saved long-term memory by its exact id. Use only after the user clearly confirms deletion of the specific memory shown by memory_search or memory_list. For vague forget requests, ask which match they mean; never delete all memories unless explicitly requested.',
     parameters: { id: { type: 'string', required: true, description: 'Exact memory id from memory_list or memory_search.' } },

@@ -16,6 +16,7 @@ on:
 jobs:
   plugin:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,13 +25,18 @@ jobs:
       - name: Install plugin test dependency
         working-directory: plugin
         run: npm install --ignore-scripts
+        timeout-minutes: 3
       - name: Run memory unit tests
         working-directory: plugin
         run: npm test
+        timeout-minutes: 3
       - name: Check plugin against DSH-Go 2.2.0 and 2.3.3
         working-directory: plugin
+        timeout-minutes: 6
         run: |
+          set -euo pipefail
           for APP_VERSION in 2.2.0 2.3.3; do
-            git clone --depth 1 --branch "v$APP_VERSION" https://github.com/ccch1mneyyy/dsh-Go.git "$RUNNER_TEMP/dsh-go-$APP_VERSION"
-            node "$RUNNER_TEMP/dsh-go-$APP_VERSION/sdk/plugin-kit/bin/check.mjs" . --load --app "$APP_VERSION"
+            echo "Checking DSH-Go ${APP_VERSION}"
+            git clone --filter=blob:none --depth 1 --single-branch --branch "v${APP_VERSION}" https://github.com/ccch1mneyyy/dsh-Go.git "$RUNNER_TEMP/dsh-go-${APP_VERSION}"
+            node "$RUNNER_TEMP/dsh-go-${APP_VERSION}/sdk/plugin-kit/bin/check.mjs" . --load --app "${APP_VERSION}"
           done

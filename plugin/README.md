@@ -19,14 +19,35 @@ A local-first long-term memory plugin for DSH-Go. It stores durable preferences,
 - Model-facing tools: memory_save, memory_search, memory_list, and memory_delete.
 - Native management panel to review memories and delete individual entries. Updating an entry is supported by calling memory_save with its existing id.
 
-## Install on Android (no computer required)
+## Installation
+
+### Option 1: Install directly from GitHub (available now)
 
 Run in the DSH-Go Terminal:
 
-    git clone https://github.com/llychao/dsh-gpt-memory.git
-    dsh plugin --profile web add ./dsh-gpt-memory/plugin
+    dsh plugin --profile web add "git+https://github.com/llychao/dsh-gpt-memory.git#main&path:/plugin"
 
-If the repository is already present, enter its directory and run only the second command. Keep the plugin directory in place. Restart the on-device DSH engine after changing plugin code.
+DSH fetches the plugin from this repository's `plugin/` subdirectory. No manual clone or local checkout is required. The host needs Git and access to GitHub.
+
+For a reproducible install, replace `main` with a reviewed full commit SHA. Memory data remains in DSH-Go's plugin-private local storage.
+
+### Option 2: Install from npm (after publication)
+
+The npm package is being prepared but **has not been published yet**. After public publication, install by name:
+
+    dsh plugin --profile web add dsh-gpt-memory
+
+Do not use the npm command until publication is announced. Both methods use the same plugin code and keep memory data locally on-device.
+
+### Development install (local source)
+
+    git clone https://github.com/llychao/dsh-gpt-memory.git
+    cd dsh-gpt-memory/plugin
+    npm install --ignore-scripts
+    npm test
+    dsh plugin --profile web add "$PWD"
+
+A local source install links that directory. Keep it in place and restart the DSH engine after code changes.
 
 ## Important boundaries
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
-export const STORAGE_KEY = 'memories.v1'
+export const STORAGE_KEY = 'memories.v2'
+export const LEGACY_STORAGE_KEY = 'memories.v1'
 export const MAX_MEMORIES = 500
 const MAX_TITLE = 100
 const MAX_CONTENT = 2000
@@ -21,11 +22,33 @@ function tokensOf(query) {
   return [...terms]
 }
 
-export async function listMemories(storage) {
-  const value = await storage.get(STORAGE_KEY)
+function normalizeStoredMemories(value) {
   if (!Array.isArray(value)) return []
-  return value.filter((item) => item && typeof item.id === 'string')
-    .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+  return value.filter((item) => item && typeof item.id === 'string' && clean(item.title, MAX_TITLE) && clean(item.content, MAX_CONTENT))
+    .slice(0, MAX_MEMORIES)
+    .map((item) => ({
+      id: clean(item.id, 80),
+      category: clean(item.category || 'general', 24) || 'general',
+      title: clean(item.title, MAX_TITLE),
+      content: clean(item.content, MAX_CONTENT),
+      importance: Math.max(1, Math.min(5, Math.round(Number(item.importance) || 3))),
+      createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : 0,
+      updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0
+    }))
+    .filter((item) => item.id)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+export async function listMemories(storage) {
+  const current = await storage.get(STORAGE_KEY)
+  if (Array.isArray(current)) return normalizeStoredMemories(current)
+
+  // Migrate the previous key once. Keep the legacy value as a rollback backup.
+  const legacy = await storage.get(LEGACY_STORAGE_KEY)
+  if (!Array.isArray(legacy)) return []
+  const migrated = normalizeStoredMemories(legacy)
+  await storage.set(STORAGE_KEY, migrated)
+  return migrated
 }
 
 function normalizeMemoryText(value) {

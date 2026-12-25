@@ -1,7 +1,11 @@
 name: Build GitHub remote-install package
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'plugin/**'
+      - '.github/workflows/build-install-tarball.yml'
 
 permissions:
   contents: write

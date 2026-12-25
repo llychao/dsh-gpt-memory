@@ -1,0 +1,42 @@
+name: DSH-Go native memory plugin
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "plugin/**"
+      - "README.md"
+      - "README.zh-CN.md"
+      - ".github/workflows/dsh-memory-plugin.yml"
+  pull_request:
+    paths:
+      - "plugin/**"
+      - ".github/workflows/dsh-memory-plugin.yml"
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+      - name: Install plugin test dependency
+        working-directory: plugin
+        run: npm install --ignore-scripts
+        timeout-minutes: 3
+      - name: Run memory unit tests
+        working-directory: plugin
+        run: npm test
+        timeout-minutes: 3
+      - name: Check plugin against DSH-Go 2.2.0 and 2.3.3
+        working-directory: plugin
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          for APP_VERSION in 2.2.0 2.3.3; do
+            echo "Checking DSH-Go ${APP_VERSION}"
+            git clone --filter=blob:none --depth 1 --single-branch --branch "v${APP_VERSION}" https://github.com/ccch1mneyyy/dsh-Go.git "$RUNNER_TEMP/dsh-go-${APP_VERSION}"
+            node "$RUNNER_TEMP/dsh-go-${APP_VERSION}/sdk/plugin-kit/bin/check.mjs" . --load --app "${APP_VERSION}"
+          done

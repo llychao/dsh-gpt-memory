@@ -1,2 +1,0 @@
--keep class com.dsh.memory.MemoryActivity { *; }
--keep class com.dsh.memory.MemoryStore { *; }

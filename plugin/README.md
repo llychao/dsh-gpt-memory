@@ -1,5 +1,8 @@
 # DSH GPT Memory — native DSH-Go plugin
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+
 A local-first long-term memory plugin for DSH-Go. It stores durable preferences, facts and project constraints, then retrieves relevant memories before a new message is sent.
 
 ## Compatibility

@@ -38,7 +38,7 @@ function registerTools(ctx, storage) {
     output: {
       schema: { type: 'object', additionalProperties: false, properties: {
         count: { type: 'integer', required: true },
-        memories: { type: 'array', required: true, items: { type: 'object', properties: {
+        memories: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
           id: { type: 'string', required: true }, title: { type: 'string', required: true },
           category: { type: 'string', required: true }, content: { type: 'string', required: true },
           importance: { type: 'integer', required: true }
@@ -58,7 +58,7 @@ function registerTools(ctx, storage) {
     output: {
       schema: { type: 'object', additionalProperties: false, properties: {
         count: { type: 'integer', required: true },
-        memories: { type: 'array', required: true, items: { type: 'object', properties: {
+        memories: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
           id: { type: 'string', required: true }, title: { type: 'string', required: true },
           category: { type: 'string', required: true }, content: { type: 'string', required: true }
         } } }

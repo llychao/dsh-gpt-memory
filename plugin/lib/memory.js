@@ -47,7 +47,7 @@ export async function saveMemory(storage, input = {}) {
   )
   const old = items.find((item) => item.id === id) || duplicate
   const now = Date.now()
-  const next = { id, category, title, content, importance, createdAt: old?.createdAt || now, updatedAt: now }
+  const next = { id, category, title, content, importance: old ? Math.max(Number(old.importance) || 1, importance) : importance, createdAt: old?.createdAt || now, updatedAt: now }
   const output = old ? items.map((item) => item.id === id ? next : item) : [next, ...items]
   if (!old && output.length > MAX_MEMORIES) throw new RangeError('记忆已达到500条上限，请先整理')
   await storage.set(STORAGE_KEY, output)

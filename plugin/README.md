@@ -21,15 +21,19 @@ A local-first long-term memory plugin for DSH-Go. It stores durable preferences,
 
 ## Installation
 
-### Option 1: Install directly from GitHub (available now)
+### Option 1: Install from the GitHub tarball (available now)
 
 Run in the DSH-Go Terminal:
 
-    dsh plugin --profile web add "git+https://github.com/llychao/dsh-gpt-memory.git#main&path:/plugin"
+    dsh plugin --profile web add "https://raw.githubusercontent.com/llychao/dsh-gpt-memory/install-artifacts/dsh-gpt-memory-0.2.0.tgz"
 
-DSH fetches the plugin from this repository's `plugin/` subdirectory. No manual clone or local checkout is required. The host needs Git and access to GitHub.
+This installs the prebuilt package directly from GitHub. No clone, Git executable, or local source checkout is required. GitHub Actions rebuilds the package when plugin source changes are pushed to `main`.
 
-For a reproducible install, replace `main` with a reviewed full commit SHA. Memory data remains in DSH-Go's plugin-private local storage.
+Verify with:
+
+    dsh plugin --profile web ls
+
+Before npm publication, do not use `dsh plugin info dsh-gpt-memory` to verify this GitHub-hosted package: the info command queries the npm registry. Memory data remains in DSH-Go's plugin-private local storage.
 
 ### Option 2: Install from npm (after publication)
 

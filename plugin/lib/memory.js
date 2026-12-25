@@ -54,8 +54,10 @@ export async function deleteMemory(storage, id) {
 }
 
 export async function searchMemories(storage, query, limit = 6) {
-  const items = await listMemories(storage), terms = tokensOf(query)
-  if (!terms.length) return items.slice(0, Math.max(0, limit))
+  const terms = tokensOf(query)
+  // Do not inject arbitrary recent memories for empty or punctuation-only prompts.
+  if (!terms.length) return []
+  const items = await listMemories(storage)
   const hits = []
   for (const item of items) {
     const title = String(item.title || '').toLocaleLowerCase()

@@ -27,15 +27,19 @@
 
 ## 安装方式
 
-### 方式一：直接从 GitHub 远程安装（现在可用）
+### 方式一：通过 GitHub 预构建安装包远程安装（现在可用）
 
-在 DSH-Go 的 Terminal 中执行：
+在 DSH-Go Terminal 中执行：
 
-    dsh plugin --profile web add "git+https://github.com/llychao/dsh-gpt-memory.git#main&path:/plugin"
+    dsh plugin --profile web add "https://raw.githubusercontent.com/llychao/dsh-gpt-memory/install-artifacts/dsh-gpt-memory-0.2.0.tgz"
 
-DSH 会从本仓库的 `plugin/` 子目录远程获取插件。无需手动执行 `git clone`，也不需要在设备上保留源码目录。设备/主机需要安装 Git，并能够访问 GitHub。
+该命令直接下载预构建插件包，无需 `git clone`、无需设备安装 Git，也无需保留源码目录。插件源码更新并合并到 `main` 后，GitHub Actions 会自动重新构建并更新 `install-artifacts` 分支中的安装包。
 
-如需固定到经过审核的版本，可将 `main` 替换为完整的 Git commit SHA。远程获取的是插件程序；记忆数据仍保存在 DSH-Go 插件私有的本地存储中。
+检查安装结果：
+
+    dsh plugin --profile web ls
+
+注意：npm 正式发布前，不要使用 `dsh plugin info dsh-gpt-memory` 验证 GitHub tarball 安装。该命令会查询 npm registry，而当前安装包托管在 GitHub。插件程序远程下载，记忆数据仍保存在 DSH-Go 插件私有本地存储中。
 
 ### 方式二：通过 npm 包名安装（正式发布后可用）
 

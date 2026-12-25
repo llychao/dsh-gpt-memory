@@ -184,6 +184,15 @@ test('curated Chinese and English synonyms improve recall without embedding depe
 })
 
 
+test('blocks common English credential labels during automatic capture and manual saves', async () => {
+  const storage = fakeStorage()
+  assert.equal(extractExplicitMemory('请记住我的 password 是 abc123'), null)
+  assert.equal(extractExplicitMemory('Please remember my private key is abc123'), null)
+  await assert.rejects(saveMemory(storage, { title: 'Account', content: 'My bearer token is abc123' }), /敏感凭据/)
+  await assert.rejects(saveMemory(storage, { title: 'Recovery', content: 'seed phrase: alpha beta gamma' }), /敏感凭据/)
+  assert.equal((await listMemories(storage)).length, 0)
+})
+
 test('blocks sensitive credentials in manual saves and imported backups', async () => {
   const storage = fakeStorage()
   await assert.rejects(saveMemory(storage, { title: '账号信息', content: '我的 API key 是 abc123' }), /敏感凭据/)

@@ -69,5 +69,23 @@
   },
   "devDependencies": {
     "@deepseek-ai/dsh-tools": "0.3.0-rc.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/llychao/dsh-gpt-memory.git",
+    "directory": "plugin"
+  },
+  "homepage": "https://github.com/llychao/dsh-gpt-memory#readme",
+  "bugs": {
+    "url": "https://github.com/llychao/dsh-gpt-memory/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "dsh-go",
+    "memory",
+    "long-term-memory",
+    "local-first",
+    "chinese"
+  ]
 }

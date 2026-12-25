@@ -66,3 +66,22 @@ test('repeated identical memories are merged instead of duplicated', async () =>
   assert.equal(second.id, first.id)
   assert.equal(all[0].importance, 5)
 })
+
+
+test('normalizes punctuation and updates a same-title preference instead of creating a conflict', async () => {
+  const storage = fakeStorage()
+  const first = await saveMemory(storage, { title: '回答语言偏好', category: 'preference', content: '默认使用简体中文。' })
+  const updated = await saveMemory(storage, { title: '回答语言偏好', category: 'preference', content: '以后默认使用繁体中文！' })
+  const all = await listMemories(storage)
+  assert.equal(all.length, 1)
+  assert.equal(updated.id, first.id)
+  assert.equal(all[0].content, '以后默认使用繁体中文！')
+})
+
+test('duplicate detection ignores punctuation and whitespace differences', async () => {
+  const storage = fakeStorage()
+  const first = await saveMemory(storage, { title: '工作偏好', category: 'preference', content: '默认使用中文回答。' })
+  const second = await saveMemory(storage, { title: '工作偏好', category: 'preference', content: '默认使用中文回答！' })
+  assert.equal(second.id, first.id)
+  assert.equal((await listMemories(storage)).length, 1)
+})

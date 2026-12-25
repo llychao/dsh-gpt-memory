@@ -188,3 +188,13 @@ test('short Chinese fragments do not trigger broad synonym expansion', async () 
   await saveMemory(storage, { title: '移动端插件', category: 'project', content: '安卓手机上的扩展程序' })
   assert.deepEqual(await searchMemories(storage, '机', 5), [])
 })
+
+test('blocks sensitive credentials in manual saves and imported backups', async () => {
+  const storage = fakeStorage()
+  await assert.rejects(saveMemory(storage, { title: '账号信息', content: '我的 API key 是 abc123' }), /敏感凭据/)
+  const backup = { schemaVersion: 2, memories: [
+    { id: 'secret-1', title: '账号', content: 'access token: abc123', category: 'general' }
+  ] }
+  await assert.rejects(importMemoryBackup(storage, backup), /敏感凭据/)
+  assert.equal((await listMemories(storage)).length, 0)
+})

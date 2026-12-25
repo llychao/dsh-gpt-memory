@@ -25,16 +25,31 @@
 - **版本迁移**：从 `memories.v1` 迁移到 `memories.v2`，保留旧值作为回滚备份。
 - **原生管理面板**：查看并删除单条记忆；编辑可通过 `memory_save` 携带现有 ID 完成。面板内搜索和批量管理尚未实现。
 
-## 安卓端安装（无需电脑）
+## 从 npm 安装（正式发布后）
 
-在 DSH-Go 的 Terminal 中执行：
+插件发布到公共 npm registry 后，在 DSH-Go 当前使用的设备或主机上执行：
+
+    dsh plugin --profile web add dsh-gpt-memory
+
+发布新版本后，使用以下命令更新：
+
+    dsh plugin --profile web update dsh-gpt-memory
+
+DSH 会自动下载并管理插件，不需要手动 clone 源码，也不需要在设备上保留源码仓库。记忆数据仍保存在 DSH-Go 插件私有的本地存储中。
+
+> 注意：npm 正式发布尚未完成；发布前上述命令暂不可用。
+
+## 从源码安装（开发测试）
+
+开发者测试尚未发布的代码时，使用本地源码目录：
 
     git clone https://github.com/llychao/dsh-gpt-memory.git
-    cd dsh-gpt-memory
-    dsh plugin --profile web add "$PWD/plugin"
+    cd dsh-gpt-memory/plugin
+    npm install --ignore-scripts
+    npm test
+    dsh plugin --profile web add "$PWD"
 
-如果仓库已存在，先进入仓库目录后执行安装命令。若报错明确提示 profile bundle `plugin` 未安装，先执行 `dsh plugin --profile web install`，完成后再重试 `add` 命令。安装后在 DSH-Go 插件管理中启用插件，并按提示明确授权发送前处理能力。插件目录需要保留；更新插件代码后重启本机 DSH 引擎。
-
+源码目录安装会链接本地文件夹，因此必须保留该目录。修改插件代码后，需要重启设备上的 DSH 引擎。
 ## 验收与限制
 
 1. 发送前钩子由用户显式授权，默认关闭；未授权时不会自动注入上下文。

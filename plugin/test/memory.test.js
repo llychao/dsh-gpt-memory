@@ -193,3 +193,11 @@ test('blocks sensitive credentials in manual saves and imported backups', async 
   await assert.rejects(importMemoryBackup(storage, backup), /敏感凭据/)
   assert.equal((await listMemories(storage)).length, 0)
 })
+
+test('ranks an exact phrase match above scattered token matches', async () => {
+  const storage = fakeStorage()
+  const exact = await saveMemory(storage, { title: '盈界 ETF 行情修复', category: 'project', content: '处理行情接口回退。' })
+  await saveMemory(storage, { title: 'ETF 项目', category: 'project', content: '其他事项；行情相关的记录分散在这里。' })
+  const results = await searchMemories(storage, '盈界 ETF 行情修复', 5)
+  assert.equal(results[0].id, exact.id)
+})

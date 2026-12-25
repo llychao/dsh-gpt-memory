@@ -52,6 +52,27 @@ function registerTools(ctx, storage) {
     }
   }))
   ctx.tools.register(defineTool({
+    name: 'memory_forget_candidates', host: 'independent',
+    description: 'Find candidate memories for a user request to forget or remove information. This tool is read-only and NEVER deletes anything. Show the exact candidates to the user and ask for clear confirmation before calling memory_delete with the chosen exact id. If multiple candidates match, ask which one.',
+    parameters: {
+      query: { type: 'string', required: true, description: 'The subject or information the user wants forgotten.' }
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: false, properties: {
+        count: { type: 'integer', required: true },
+        candidates: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
+          id: { type: 'string', required: true }, title: { type: 'string', required: true },
+          category: { type: 'string', required: true }, content: { type: 'string', required: true }
+        } } }
+      } },
+      render: (_args, value) => plain(value.candidates.map((m) => '[' + m.id + '] ' + m.title + '：' + m.content).join('\\n') || '没有找到匹配的记忆；未执行删除。')
+    },
+    execute: async (args) => {
+      const candidates = await searchMemories(storage, args.query, 20)
+      return { count: candidates.length, candidates: candidates.map(({ id, title, category, content }) => ({ id, title, category, content })) }
+    }
+  }))
+  ctx.tools.register(defineTool({
     name: 'memory_list', host: 'independent',
     description: 'List saved long-term memories and their ids so they can be reviewed, updated, or deleted.',
     parameters: {},

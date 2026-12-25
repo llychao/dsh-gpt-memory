@@ -31,9 +31,29 @@
 
     dsh plugin --profile web add "git+https://github.com/llychao/dsh-gpt-memory.git#main&path:/plugin"
 
-DSH 会通过包管理器从 GitHub 获取插件目录并安装。无需手动执行 `git clone`，也不需要在设备上保留源码仓库。目标设备/主机需要安装 Git，并能够访问 GitHub。
+DSH 会通过包管理器从 GitHub 获取仓库中的插件子目录并安装。无需手动执行 `git clone`，也不需要在设备上保留源码仓库。目标设备/主机需要安装 Git，并能够访问 GitHub。
 
-如需安装经过审核的固定版本，可将 `main` 替换为完整的 Git commit SHA。远程获取的是插件代码；记忆数据仍保存在 DSH-Go 插件私有的本地存储中，不会因此上传记忆。
+如需安装经过审核的固定版本，可将 `main` 替换为完整的 Git commit SHA。远程获取的是插件代码；记忆数据仍保存在 DSH-Go 插件私有的本地存储中。
+
+## 从 npm 安装（正式发布后）
+
+npm 分发正在准备中，尚未正式发布。发布后可直接按包名安装：
+
+    dsh plugin --profile web add dsh-gpt-memory
+
+正式发布前不要执行 npm 安装命令。GitHub 安装和 npm 安装使用同一套插件代码，记忆数据都保存在本地。
+
+## 从本地源码目录安装（开发测试）
+
+开发者测试尚未发布的代码时：
+
+    git clone https://github.com/llychao/dsh-gpt-memory.git
+    cd dsh-gpt-memory/plugin
+    npm install --ignore-scripts
+    npm test
+    dsh plugin --profile web add "$PWD"
+
+本地源码目录安装会链接本地文件夹，因此必须保留该目录。修改插件代码后，需要重启设备上的 DSH 引擎。
 
 ## 从本地源码目录安装（开发测试）
 

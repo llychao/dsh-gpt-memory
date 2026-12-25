@@ -30,6 +30,21 @@ jobs:
         working-directory: plugin
         run: npm test
         timeout-minutes: 3
+      - name: Verify npm package contents
+        working-directory: plugin
+        run: |
+          set -euo pipefail
+          npm pack --dry-run --json --ignore-scripts > "$RUNNER_TEMP/npm-pack.json"
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const [pack] = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/npm-pack.json', 'utf8'))
+          const files = new Set(pack.files.map((file) => file.path))
+          for (const required of ['package.json', 'cordis.patch.yml', 'lib/index.js', 'lib/memory.js', 'README.md', 'README.zh-CN.md']) {
+            if (!files.has(required)) throw new Error('npm package is missing ' + required)
+          }
+          console.log('npm package contents verified:', pack.filename)
+          JS
+        timeout-minutes: 3
       - name: Check plugin against DSH-Go 2.2.0 and 2.3.3
         working-directory: plugin
         timeout-minutes: 6

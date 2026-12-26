@@ -3,7 +3,7 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 
-A local-first long-term memory plugin for DSH and DSH-Go. It stores durable preferences, facts and project constraints, retrieves relevant memories before a new message is sent, and includes a management page in DSH Web Settings.
+A local-first long-term memory plugin for DSH and DSH-Go. It stores durable preferences, facts and project constraints, retrieves relevant memories before a new message is sent, and includes management pages in the DSH Web left sidebar and Settings.
 
 ## Compatibility
 
@@ -23,14 +23,14 @@ A local-first long-term memory plugin for DSH and DSH-Go. It stores durable pref
 - Local JSON backup through `memory_export` and validated restore through `memory_import`; restore merges records, validates the full backup before writing, and never deletes unrelated local memories. Export does not upload data; review backups before sharing.
 - Versioned storage migration from `memories.v1` to `memories.v2` retains the old value as a rollback backup.
 - Native management panel to review memories and delete individual entries. Updating an entry is supported by calling `memory_save` with its existing id.
-- Web settings page in **Settings → dsh-gpt-memory**: browse, search, add, edit, delete, import and export memories.
+- Web management page in the **left sidebar → dsh-gpt-memory** and **Settings → dsh-gpt-memory**: browse, search, add, edit, delete, import and export memories.
 - Plugin icon and localized display name (`dsh-gpt-memory`) in the plugin manager.
 - Local JSON fallback for plain DSH Web profiles without DSH-Go storage.
 
 ## Web interface (DSH Web / Desktop)
 
 1. Update the plugin and restart DSH (or the DSH-Go engine), then refresh the Web page.
-2. Open **Settings → dsh-gpt-memory**.
+2. Open **dsh-gpt-memory** from the left sidebar, or open **Settings → dsh-gpt-memory**.
 3. Manage memories directly there. The management API is served by the plugin under `/dsh-gpt-memory` and is limited to the local DSH origin.
 
 In a DSH-Go profile memories stay in plugin-private KV storage. In a plain DSH Web profile without the DSH-Go service, they are stored at `~/.dsh/profiles/<profile>/dsh-gpt-memory/memories.json` (respecting `DSH_HOME` / `DSH_PROFILE`).

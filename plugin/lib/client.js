@@ -473,9 +473,34 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function MemoryNavIcon(props) {
+      return h(Logo, { size: (props && props.size) || 18 })
+    }
+
+    function MemoryMainPanel() {
+      return h('div', {
+        style: {
+          minHeight: '100%', boxSizing: 'border-box', overflowY: 'auto',
+          padding: '22px 26px 44px', background: 'var(--dsw-alias-bg-layer-1, #ffffff)'
+        }
+      }, h(MemoryPanel))
+    }
+
     function apply(ctx) {
       const slots = ctx.get('slots')
       if (slots === undefined) return
+      slots.inject('main', () =>
+        slots.register(
+          { name: 'main', key: 'dsh-gpt-memory' },
+          () => h(MemoryMainPanel)
+        )
+      )
+      slots.inject('sidebar.panellist', () =>
+        slots.register(
+          { name: 'sidebar.panellist', id: 'dsh-gpt-memory', order: 52, label: () => 'dsh-gpt-memory' },
+          MemoryNavIcon
+        )
+      )
       slots.inject('settings.section', () =>
         slots.register(
           { name: 'settings.section', id: 'dsh-gpt-memory', order: 52, label: () => 'dsh-gpt-memory' },

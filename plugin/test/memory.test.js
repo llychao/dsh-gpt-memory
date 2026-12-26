@@ -228,3 +228,58 @@ test('ranks an exact phrase match above scattered token matches', async () => {
   const results = await searchMemories(storage, '盈界 ETF 行情修复', 5)
   assert.equal(results[0].id, exact.id)
 })
+
+
+test('restoring an older backup never overwrites a newer local edit', async () => {
+  const storage = fakeStorage()
+  await storage.set(STORAGE_KEY, [{
+    id: 'same-memory', title: '项目约束', content: '本机较新的内容', category: 'project',
+    importance: 5, createdAt: 100, updatedAt: 300
+  }])
+  const result = await importMemoryBackup(storage, {
+    schemaVersion: 2,
+    memories: [{
+      id: 'same-memory', title: '项目约束', content: '备份中的旧内容', category: 'project',
+      importance: 3, createdAt: 100, updatedAt: 200
+    }]
+  })
+  const [saved] = await listMemories(storage)
+  assert.equal(result.imported, 0)
+  assert.equal(saved.content, '本机较新的内容')
+  assert.equal(saved.updatedAt, 300)
+})
+
+test('restoring a newer backup updates the matching local memory without changing its id', async () => {
+  const storage = fakeStorage()
+  await storage.set(STORAGE_KEY, [{
+    id: 'local-id', title: '项目约束', content: '旧本机内容', category: 'project',
+    importance: 3, createdAt: 100, updatedAt: 200
+  }])
+  const result = await importMemoryBackup(storage, {
+    schemaVersion: 2,
+    memories: [{
+      id: 'backup-id', title: '项目约束', content: '备份中的较新内容', category: 'project',
+      importance: 4, createdAt: 150, updatedAt: 300
+    }]
+  })
+  const [saved] = await listMemories(storage)
+  assert.equal(result.imported, 1)
+  assert.equal(saved.id, 'local-id')
+  assert.equal(saved.content, '备份中的较新内容')
+  assert.equal(saved.createdAt, 100)
+  assert.equal(saved.updatedAt, 300)
+})
+
+test('re-importing an unchanged backup is idempotent', async () => {
+  const storage = fakeStorage()
+  const backup = {
+    schemaVersion: 2,
+    memories: [{
+      id: 'stable-id', title: '固定偏好', content: '保持原样', category: 'preference',
+      importance: 4, createdAt: 100, updatedAt: 200
+    }]
+  }
+  assert.equal((await importMemoryBackup(storage, backup)).imported, 1)
+  assert.equal((await importMemoryBackup(storage, backup)).imported, 0)
+  assert.equal((await listMemories(storage)).length, 1)
+})

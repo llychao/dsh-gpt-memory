@@ -32,10 +32,11 @@ jobs:
           mkdir -p dist
           npm pack ./plugin --ignore-scripts --pack-destination dist
           PACKAGE_FILE="$(ls dist/*.tgz | head -n 1)"
+          cp "$PACKAGE_FILE" dist/dsh-gpt-memory.tgz
           echo "PACKAGE_FILE=$PACKAGE_FILE" >> "$GITHUB_ENV"
 
           TAG="${GITHUB_REF_NAME}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "$TAG" --generate-notes
           fi
-          gh release upload "$TAG" "$PACKAGE_FILE" --clobber
+          gh release upload "$TAG" "$PACKAGE_FILE" dist/dsh-gpt-memory.tgz --clobber

@@ -27,11 +27,11 @@
 
 ## 安装方式
 
-### 方式一：通过 GitHub Release 安装（v0.2.1）
+### 方式一：通过 GitHub Release 安装最新版
 
 在 DSH-Go Terminal 中执行：
 
-    dsh plugin --profile web add "https://github.com/llychao/dsh-gpt-memory/releases/download/v0.2.1/dsh-gpt-memory-0.2.1.tgz"
+    dsh plugin --profile web add "https://github.com/llychao/dsh-gpt-memory/releases/latest/download/dsh-gpt-memory.tgz"
 
 该命令直接下载 GitHub Release 附件中的预构建插件包，无需 `git clone`、无需设备安装 Git，也无需保留源码目录。每个 Release 都会附带对应版本的 `.tgz` 安装包。
 
@@ -43,13 +43,11 @@
 
 ### 方式二：通过 npm 包名安装（已发布）
 
-插件已发布到 npm，包名为 `dsh-gpt-memory`（0.2.1）。在 DSH-Go Terminal 执行：
+插件已发布到 npm，包名为 `dsh-gpt-memory`。在 DSH-Go Terminal 执行：
 
     dsh plugin --profile web add dsh-gpt-memory
 
-如果新版本没有立即被解析到，可以明确指定版本：
-
-    dsh plugin --profile web add dsh-gpt-memory@0.2.1
+如果需要指定某个版本而不是最新版，可在包名后追加 `@latest` 或具体版本号，例如 `dsh-gpt-memory@latest`。
 
 两种安装方式使用同一套插件代码，记忆数据均保存在设备本地。
 

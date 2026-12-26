@@ -74,21 +74,32 @@ function registerTools(ctx, storage) {
   }))
   ctx.tools.register(defineTool({
     name: 'memory_list', host: 'independent',
-    description: 'List saved long-term memories and their ids so they can be reviewed, updated, or deleted.',
-    parameters: {},
+    description: 'List saved long-term memories and their ids so they can be reviewed, updated, or deleted. Use offset and limit to page through all records; count is the total number of saved memories.',
+    parameters: {
+      offset: { type: 'integer', description: 'Zero-based starting position; default 0.' },
+      limit: { type: 'integer', description: 'Page size from 1 to 100; default 100.' }
+    },
     output: {
       schema: { type: 'object', additionalProperties: false, properties: {
         count: { type: 'integer', required: true },
+        offset: { type: 'integer', required: true },
+        limit: { type: 'integer', required: true },
+        hasMore: { type: 'boolean', required: true },
+        nextOffset: { type: 'integer', required: true },
         memories: { type: 'array', required: true, items: { type: 'object', additionalProperties: false, properties: {
           id: { type: 'string', required: true }, title: { type: 'string', required: true },
           category: { type: 'string', required: true }, content: { type: 'string', required: true }
         } } }
       } },
-      render: (_args, value) => plain('共 ' + value.count + ' 条长期记忆。\n' + value.memories.map((m) => '[' + m.id + '] ' + m.title + '：' + m.content).join('\n'))
+      render: (_args, value) => plain('共 ' + value.count + ' 条长期记忆；本页 ' + value.memories.length + ' 条（从第 ' + (value.offset + 1) + ' 条开始）。' + (value.hasMore ? '下一页 offset=' + value.nextOffset + '。' : '已到最后一页。') + '\\n' + value.memories.map((m) => '[' + m.id + '] ' + m.title + '：' + m.content).join('\\n'))
     },
-    execute: async () => {
-      const memories = await listMemories(storage)
-      return { count: memories.length, memories: memories.slice(0, 100).map(({ id, title, category, content }) => ({ id, title, category, content })) }
+    execute: async (args = {}) => {
+      const all = await listMemories(storage)
+      const offset = Math.max(0, Math.min(all.length, Math.floor(Number(args.offset) || 0)))
+      const limit = Math.max(1, Math.min(100, Math.floor(Number(args.limit) || 100)))
+      const memories = all.slice(offset, offset + limit).map(({ id, title, category, content }) => ({ id, title, category, content }))
+      const nextOffset = offset + memories.length
+      return { count: all.length, offset, limit, hasMore: nextOffset < all.length, nextOffset, memories }
     }
   }))
   ctx.tools.register(defineTool({

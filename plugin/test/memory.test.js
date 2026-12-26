@@ -302,3 +302,18 @@ test('direct query matches outrank broad synonym-only matches', async () => {
   assert.equal(results[0].id, direct.id)
   assert.ok(results.some((item) => item.id === related.id), 'synonym expansion should still find related memories')
 })
+
+
+test('serializes concurrent memory writes without losing records', async () => {
+  const storage = fakeStorage()
+  const saved = await Promise.all(Array.from({ length: 25 }, (_, index) =>
+    saveMemory(storage, { title: `并发记忆 ${index}`, content: `独立内容 ${index}` })
+  ))
+  const all = await listMemories(storage)
+  assert.equal(saved.length, 25)
+  assert.equal(all.length, 25)
+  assert.equal(new Set(all.map((item) => item.id)).size, 25)
+  for (let index = 0; index < 25; index++) {
+    assert.ok(all.some((item) => item.title === `并发记忆 ${index}`))
+  }
+})

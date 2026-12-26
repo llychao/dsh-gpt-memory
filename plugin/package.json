@@ -1,17 +1,23 @@
 {
   "name": "dsh-gpt-memory",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "private": false,
   "description": "把GPT的长期记忆能力做进DSH",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./icon": "./assets/icon.svg",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json",
     "./cordis.patch.yml": "./cordis.patch.yml"
   },
   "files": [
     "lib",
+    "assets",
+    "locale",
+    "docs",
     "cordis.patch.yml",
     "README.md",
     "README.zh-CN.md"
@@ -22,14 +28,24 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "slots"
+      ],
+      "external": [
+        "react"
+      ]
     }
   },
+  "icon": "assets/icon.svg",
   "dshGo": {
     "v": 1,
     "minApp": "2.2.0",
     "title": {
-      "zh": "长期记忆",
-      "en": "Memory"
+      "zh": "dsh-gpt-memory",
+      "en": "dsh-gpt-memory"
     },
     "icon": "bookmark",
     "capabilities": [

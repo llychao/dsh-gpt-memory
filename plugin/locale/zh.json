@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "dsh-gpt-memory",
+    "description": "把 GPT 的长期记忆能力做进 DSH：跨会话自动回忆、保存偏好与项目事实，并提供 Web 记忆管理页面。",
+    "detail": "README.zh-CN.md"
+  }
+}

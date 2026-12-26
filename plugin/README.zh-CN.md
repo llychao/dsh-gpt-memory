@@ -1,9 +1,9 @@
-# DSH GPT Memory（DSH-Go 原生记忆插件）
+# dsh-gpt-memory（DSH / DSH-Go 长期记忆插件）
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 
-把长期记忆安装到 DSH-Go。插件以本地优先方式保存偏好、稳定事实和项目约束，并在发送新消息前检索相关记忆。
+把长期记忆安装到 DSH / DSH-Go。插件以本地优先方式保存偏好、稳定事实和项目约束，在发送新消息前检索相关记忆，并在 DSH Web 设置页提供记忆管理界面。
 
 ## 兼容性
 
@@ -24,6 +24,17 @@
 - 本地 JSON 备份：导出格式为 `{ "schemaVersion": 2, "memories": [...] }`；导入先验证整个备份，再合并记录，不删除无关本地记忆。导出不会上传数据。
 - 版本迁移：从 `memories.v1` 迁移到 `memories.v2`，保留旧值作为回滚备份。
 - 原生管理面板：查看并删除单条记忆；编辑可通过 `memory_save` 携带现有 ID 更新。面板内搜索和批量操作尚未实现。
+- Web 设置页：在 **设置 → dsh-gpt-memory** 中查看、搜索、新增、编辑、删除、导入和导出记忆。
+- 插件图标与显示名：插件管理器中显示 `dsh-gpt-memory` 和新图标。
+- 纯 Web 环境兜底：没有 DSH-Go 存储服务时，使用本地 JSON 文件保存记忆。
+
+## Web 界面（DSH Web / 桌面端）
+
+1. 更新插件后重启 DSH（或 DSH-Go 引擎），刷新网页。
+2. 打开 **设置 → dsh-gpt-memory**。
+3. 在页面中直接管理记忆。管理接口由插件在 `/dsh-gpt-memory` 下提供，仅允许本机 DSH 来源访问。
+
+DSH-Go 环境仍使用插件私有 KV 存储；纯 DSH Web 环境（无 DSH-Go 服务）保存到 `~/.dsh/profiles/<profile>/dsh-gpt-memory/memories.json`（遵循 `DSH_HOME` / `DSH_PROFILE`）。
 
 ## 安装方式
 

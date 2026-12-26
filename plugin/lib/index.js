@@ -1,5 +1,7 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { buildMemoryContext, deleteMemory, extractExplicitMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
+import { createFileStorage } from './storage.js'
+import { registerWebRoutes } from './web.js'
 
 export const name = 'dsh-gpt-memory'
 export const inject = ['tools']
@@ -167,9 +169,21 @@ function panelView(items) {
 }
 
 export function apply(ctx) {
+  // dsh-go provides a host storage service. On a plain DSH Web host that
+  // service is absent, so fall back to a local JSON file with the same
+  // get/set contract. The proxy keeps one mutation queue while the page and
+  // tools read the live backend.
+  const fallback = createFileStorage()
+  let nativeStorage = null
+  const storage = {
+    get: (key) => (nativeStorage || fallback).get(key),
+    set: (key, value) => (nativeStorage || fallback).set(key, value)
+  }
+  registerTools(ctx, storage)
+  registerWebRoutes(ctx, () => storage)
+
   ctx.inject(['dshGo'], (nativeCtx) => {
-    const storage = nativeCtx.dshGo.storage
-    registerTools(nativeCtx, storage)
+    nativeStorage = nativeCtx.dshGo.storage
     nativeCtx.dshGo.onBeforeSend(async ({ text: draft }, { signal }) => {
       if (signal?.aborted) return { allow: true }
       const explicit = extractExplicitMemory(draft)

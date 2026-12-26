@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "dsh-gpt-memory",
+    "description": "Long-term memory for DSH: cross-session recall, saved preferences and project facts, plus a Web memory management page.",
+    "detail": "README.md"
+  }
+}

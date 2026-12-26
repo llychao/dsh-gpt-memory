@@ -1,6 +1,6 @@
 {
   "name": "dsh-gpt-memory",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": false,
   "description": "把GPT的长期记忆能力做进DSH",
   "type": "module",

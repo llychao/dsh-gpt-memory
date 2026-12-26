@@ -26,27 +26,31 @@ A local-first long-term memory plugin for DSH-Go. It stores durable preferences,
 
 ## Installation
 
-### Option 1: Install from the GitHub tarball (available now)
+### Option 1: Install from GitHub Release (v0.2.0)
 
 Run in the DSH-Go Terminal:
 
-    dsh plugin --profile web add "https://raw.githubusercontent.com/llychao/dsh-gpt-memory/install-artifacts/dsh-gpt-memory-0.2.0.tgz"
+    dsh plugin --profile web add "https://github.com/llychao/dsh-gpt-memory/releases/download/v0.2.0/dsh-gpt-memory-0.2.0.tgz"
 
-This downloads the prebuilt plugin package directly. No `git clone`, Git executable, or local source checkout is required. The package is rebuilt and published to the `install-artifacts` branch by GitHub Actions when plugin source changes on `main`.
+This downloads the prebuilt plugin package attached to the GitHub Release. No `git clone`, Git executable, or local source checkout is required. Each release attaches its own `.tgz` package.
 
 Verify installation with:
 
     dsh plugin --profile web ls
 
-Do not use `dsh plugin info dsh-gpt-memory` as an installation check before npm publication: that command queries the npm registry, while this tarball is hosted on GitHub. Plugin code is downloaded remotely; memory data remains in DSH-Go's plugin-private local storage.
+Plugin code is downloaded remotely; memory data remains in DSH-Go's plugin-private local storage.
 
-### Option 2: Install from npm (after publication)
+### Option 2: Install from npm (published)
 
-The npm package is prepared but **has not been published yet**. Once it is publicly published, install it by package name:
+The plugin is published on npm as `dsh-gpt-memory` (0.2.0). Install it by package name:
 
     dsh plugin --profile web add dsh-gpt-memory
 
-Do not run this npm command until publication is announced. Both installation methods use the same plugin code and keep memories locally on the device.
+If the newest version is not picked up immediately, pin it explicitly:
+
+    dsh plugin --profile web add dsh-gpt-memory@0.2.0
+
+Both installation methods use the same plugin code and keep memories locally on the device.
 
 ### Development install (local source)
 

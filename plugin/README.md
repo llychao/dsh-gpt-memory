@@ -21,27 +21,31 @@ A local-first long-term memory plugin for DSH-Go. It stores durable preferences,
 
 ## Installation
 
-### Option 1: Install from the GitHub tarball (available now)
+### Option 1: Install from GitHub Release (v0.2.0)
 
 Run in the DSH-Go Terminal:
 
-    dsh plugin --profile web add "https://raw.githubusercontent.com/llychao/dsh-gpt-memory/install-artifacts/dsh-gpt-memory-0.2.0.tgz"
+    dsh plugin --profile web add "https://github.com/llychao/dsh-gpt-memory/releases/download/v0.2.0/dsh-gpt-memory-0.2.0.tgz"
 
-This installs the prebuilt package directly from GitHub. No clone, Git executable, or local source checkout is required. GitHub Actions rebuilds the package when plugin source changes are pushed to `main`.
+This installs the prebuilt package attached to the GitHub Release. No clone, Git executable, or local source checkout is required. Each release attaches its own `.tgz` package.
 
 Verify with:
 
     dsh plugin --profile web ls
 
-Before npm publication, do not use `dsh plugin info dsh-gpt-memory` to verify this GitHub-hosted package: the info command queries the npm registry. Memory data remains in DSH-Go's plugin-private local storage.
+Memory data remains in DSH-Go's plugin-private local storage.
 
-### Option 2: Install from npm (after publication)
+### Option 2: Install from npm (published)
 
-The npm package is being prepared but **has not been published yet**. After public publication, install by name:
+The plugin is published on npm as `dsh-gpt-memory` (0.2.0). Install by name:
 
     dsh plugin --profile web add dsh-gpt-memory
 
-Do not use the npm command until publication is announced. Both methods use the same plugin code and keep memory data locally on-device.
+If the newest version is not picked up immediately, pin it explicitly:
+
+    dsh plugin --profile web add dsh-gpt-memory@0.2.0
+
+Both methods use the same plugin code and keep memory data locally on-device.
 
 ### Development install (local source)
 

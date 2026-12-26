@@ -2,7 +2,7 @@
   "name": "dsh-gpt-memory",
   "version": "0.2.3",
   "private": false,
-  "description": "Local-first long-term memory plugin for DSH-Go 2.2.0 and newer.",
+  "description": "把GPT的长期记忆能力做进DSH",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

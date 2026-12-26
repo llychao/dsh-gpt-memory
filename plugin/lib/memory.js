@@ -131,18 +131,29 @@ export async function importMemoryBackup(storage, raw) {
   }
   const current = await listMemories(storage)
   const merged = [...current]
+  let applied = 0
   for (const rawItem of incoming) {
     const item = normalizeStoredMemories([rawItem])[0]
     const byId = merged.findIndex((entry) => entry.id === item.id)
     const byTitle = byId < 0 ? merged.findIndex((entry) => entry.category === item.category && normalizeMemoryText(entry.title) === normalizeMemoryText(item.title)) : -1
     const index = byId >= 0 ? byId : byTitle
-    if (index >= 0) merged[index] = { ...merged[index], ...item, id: merged[index].id, createdAt: merged[index].createdAt || item.createdAt }
-    else merged.push(item)
+    if (index >= 0) {
+      const local = merged[index]
+      // A backup is a snapshot, not an instruction to roll back newer local edits.
+      // On equal timestamps, keep the local copy to make repeated imports idempotent.
+      if (item.updatedAt > local.updatedAt) {
+        merged[index] = { ...item, id: local.id, createdAt: local.createdAt || item.createdAt }
+        applied++
+      }
+    } else {
+      merged.push(item)
+      applied++
+    }
   }
   if (merged.length > MAX_MEMORIES) throw new RangeError('导入后会超过500条记忆上限；未导入任何内容')
   merged.sort((a, b) => b.updatedAt - a.updatedAt)
   await storage.set(STORAGE_KEY, merged)
-  return { imported: incoming.length, total: merged.length }
+  return { imported: applied, total: merged.length }
 }
 
 export async function deleteMemory(storage, id) {

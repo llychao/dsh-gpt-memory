@@ -228,3 +228,23 @@ test('ranks an exact phrase match above scattered token matches', async () => {
   const results = await searchMemories(storage, '盈界 ETF 行情修复', 5)
   assert.equal(results[0].id, exact.id)
 })
+
+
+test('direct query matches outrank broad synonym-only matches', async () => {
+  const storage = fakeStorage()
+  const related = await saveMemory(storage, {
+    title: '安卓手机插件',
+    category: 'project',
+    content: '安卓移动端扩展的安装说明。',
+    importance: 5
+  })
+  const direct = await saveMemory(storage, {
+    title: 'Android 扩展开发',
+    category: 'project',
+    content: 'Android 扩展支持跨设备长期记忆。',
+    importance: 1
+  })
+  const results = await searchMemories(storage, 'Android 扩展', 5)
+  assert.equal(results[0].id, direct.id)
+  assert.ok(results.some((item) => item.id === related.id), 'synonym expansion should still find related memories')
+})

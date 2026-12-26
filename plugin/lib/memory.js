@@ -19,7 +19,11 @@ function tokensOf(query) {
       for (let i = 0; i + 1 < chars.length; i++) terms.add(chars.slice(i, i + 2).join(''))
     }
   }
-  const synonymGroups = [
+  return [...terms]
+}
+
+function synonymTerms(terms) {
+  const groups = [
     ['手机', '移动端', '安卓', 'android'],
     ['插件', '扩展', 'plugin'],
     ['记忆', '长期记忆', '偏好', 'memory'],
@@ -29,13 +33,15 @@ function tokensOf(query) {
     ['删除', '忘记', '清除', '移除', 'forget', 'delete'],
     ['备份', '导出', '恢复', '导入', 'backup', 'restore']
   ]
-  const seed = [...terms]
-  for (const group of synonymGroups) {
-    if (group.some((word) => seed.some((term) => term === word || (term.length >= 3 && word.includes(term)) || (word.length >= 3 && term.includes(word))))) {
-      for (const word of group) terms.add(word.toLocaleLowerCase())
+  const expanded = new Set()
+  for (const group of groups) {
+    if (group.some((word) => terms.some((term) =>
+      term === word || (term.length >= 3 && word.includes(term)) || (word.length >= 3 && term.includes(word))
+    ))) {
+      for (const word of group) if (!terms.includes(word.toLocaleLowerCase())) expanded.add(word.toLocaleLowerCase())
     }
   }
-  return [...terms]
+  return [...expanded]
 }
 
 function normalizeStoredMemories(value) {
@@ -169,22 +175,32 @@ export async function searchMemories(storage, query, limit = 6) {
   const terms = tokensOf(query)
   // Do not inject arbitrary recent memories for empty or punctuation-only prompts.
   if (!terms.length) return []
+  const expandedTerms = synonymTerms(terms)
   const items = await listMemories(storage)
   const hits = []
   for (const item of items) {
     const title = String(item.title || '').toLocaleLowerCase()
     const body = (String(item.category || '') + ' ' + String(item.content || '')).toLocaleLowerCase()
     let score = 0
+    // Exact query vocabulary is deliberately worth much more than synonym expansion.
     for (const term of terms) {
       if (title.includes(term)) score += 6
       else if (body.includes(term)) score += 2
     }
+    // Synonyms help cross-language recall, but are capped so broad expansions
+    // cannot outrank a direct match merely by matching many related words.
+    let synonymScore = 0
+    for (const term of expandedTerms) {
+      if (title.includes(term)) synonymScore += 1
+      else if (body.includes(term)) synonymScore += 0.5
+    }
+    score += Math.min(2, synonymScore)
     const normalizedQuery = normalizeMemoryText(query)
     const normalizedTitle = normalizeMemoryText(title)
     const normalizedBody = normalizeMemoryText(body)
     if (normalizedQuery.length >= 3 && normalizedTitle.includes(normalizedQuery)) score += 12
     else if (normalizedQuery.length >= 4 && normalizedBody.includes(normalizedQuery)) score += 5
-    if (score > 0) hits.push({ ...item, score: score + Math.max(1, Number(item.importance) || 3) * 2 })
+    if (score > 0) hits.push({ ...item, score: score + Math.max(1, Number(item.importance) || 3) })
   }
   hits.sort((a, b) => b.score - a.score || Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
   return hits.slice(0, Math.max(0, limit))

@@ -137,10 +137,14 @@ function registerTools(ctx, storage) {
   }))
 }
 
-function panelView(items) {
-  const rows = items.slice(0, 30).map((item) => ({
+function panelView(items, query = '') {
+  const normalizedQuery = String(query || '').trim().toLocaleLowerCase()
+  const filtered = normalizedQuery
+    ? items.filter((item) => [item.title, item.category, item.content].some((value) => String(value || '').toLocaleLowerCase().includes(normalizedQuery)))
+    : items
+  const rows = filtered.slice(0, 100).map((item) => ({
     title: item.title,
-    subtitle: item.category + ' · ' + new Date(item.updatedAt).toLocaleDateString('zh-CN'),
+    subtitle: item.category + ' · ' + new Date(item.updatedAt).toLocaleDateString('zh-CN') + ' · ' + item.content,
     trailing: '删除',
     icon: 'bookmark',
     action: { id: 'delete', args: { id: item.id } }
@@ -148,9 +152,9 @@ function panelView(items) {
   return {
     type: 'stack',
     children: [
-      { type: 'text', text: '已保存 ' + items.length + ' 条记忆。对话发送前会自动检索相关内容。', tone: 'muted' },
-      ...(rows.length ? [{ type: 'list', items: rows }] : [{ type: 'callout', text: '还没有记忆。你可以告诉 AI“记住……”或让 AI 保存长期偏好。' }]),
-      { type: 'text', text: '单条记忆可在此删除；编辑和批量管理可通过 memory_save / memory_list / memory_delete 工具完成。', tone: 'muted' }
+      { type: 'text', text: '已保存 ' + items.length + ' 条记忆' + (normalizedQuery ? '，匹配 ' + filtered.length + ' 条' : '') + '。对话发送前会自动检索相关内容。', tone: 'muted' },
+      ...(rows.length ? [{ type: 'list', items: rows }] : [{ type: 'callout', text: normalizedQuery ? '没有找到匹配的记忆。' : '还没有记忆。你可以告诉 AI“记住……”或让 AI 保存长期偏好。' }]),
+      { type: 'text', text: '此面板最多显示 100 条匹配结果；可通过 memory_search 检索全部记忆，通过 memory_save 携带现有 ID 更新。', tone: 'muted' }
     ]
   }
 }

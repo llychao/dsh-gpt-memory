@@ -26,11 +26,11 @@ A local-first long-term memory plugin for DSH-Go. It stores durable preferences,
 
 ## Installation
 
-### Option 1: Install from GitHub Release (v0.2.0)
+### Option 1: Install from GitHub Release (v0.2.1)
 
 Run in the DSH-Go Terminal:
 
-    dsh plugin --profile web add "https://github.com/llychao/dsh-gpt-memory/releases/download/v0.2.0/dsh-gpt-memory-0.2.0.tgz"
+    dsh plugin --profile web add "https://github.com/llychao/dsh-gpt-memory/releases/download/v0.2.1/dsh-gpt-memory-0.2.1.tgz"
 
 This downloads the prebuilt plugin package attached to the GitHub Release. No `git clone`, Git executable, or local source checkout is required. Each release attaches its own `.tgz` package.
 
@@ -42,13 +42,13 @@ Plugin code is downloaded remotely; memory data remains in DSH-Go's plugin-priva
 
 ### Option 2: Install from npm (published)
 
-The plugin is published on npm as `dsh-gpt-memory` (0.2.0). Install it by package name:
+The plugin is published on npm as `dsh-gpt-memory` (0.2.1). Install it by package name:
 
     dsh plugin --profile web add dsh-gpt-memory
 
 If the newest version is not picked up immediately, pin it explicitly:
 
-    dsh plugin --profile web add dsh-gpt-memory@0.2.0
+    dsh plugin --profile web add dsh-gpt-memory@0.2.1
 
 Both installation methods use the same plugin code and keep memories locally on the device.
 

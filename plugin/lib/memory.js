@@ -3,6 +3,20 @@ import { randomUUID } from 'node:crypto'
 export const STORAGE_KEY = 'memories.v2'
 export const LEGACY_STORAGE_KEY = 'memories.v1'
 export const MAX_MEMORIES = 500
+
+// Serialize read-modify-write operations per storage instance. Host tools and
+// before-send hooks may run concurrently; without this queue, overlapping
+// writes can silently overwrite one another.
+const mutationQueues = new WeakMap()
+
+function withStorageMutation(storage, operation) {
+  const previous = mutationQueues.get(storage) || Promise.resolve()
+  const current = previous.catch(() => {}).then(operation)
+  mutationQueues.set(storage, current)
+  return current.finally(() => {
+    if (mutationQueues.get(storage) === current) mutationQueues.delete(storage)
+  })
+}
 const MAX_TITLE = 100
 const MAX_CONTENT = 2000
 const clean = (v, n) => typeof v === 'string' ? [...v.trim()].slice(0, n).join('') : ''
@@ -89,7 +103,7 @@ function normalizeMemoryText(value) {
 
 const SENSITIVE_PATTERN = /(?:密码|口令|验证码|短信码|银行卡|信用卡|身份证|护照|私钥|助记词|恢复短语|密码短语|password|passwd|passcode|otp|verification code|bank account|credit card|debit card|social security|passport|private key|seed phrase|recovery phrase|mnemonic|api[ _-]?key|access token|refresh token|bearer token|secret)/iu
 
-export async function saveMemory(storage, input = {}) {
+async function saveMemoryUnlocked(storage, input = {}) {
   const title = clean(input.title, MAX_TITLE), content = clean(input.content, MAX_CONTENT)
   if (!title || !content) throw new TypeError('记忆标题和内容不能为空')
   if (SENSITIVE_PATTERN.test(title + ' ' + content)) throw new TypeError('内容可能包含敏感凭据，已阻止保存')
@@ -117,7 +131,7 @@ export async function saveMemory(storage, input = {}) {
   return next
 }
 
-export async function importMemoryBackup(storage, raw) {
+async function importMemoryBackupUnlocked(storage, raw) {
   let backup
   try { backup = typeof raw === 'string' ? JSON.parse(raw) : raw } catch { throw new TypeError('备份不是有效的 JSON') }
   if (!backup || backup.schemaVersion !== 2 || !Array.isArray(backup.memories)) throw new TypeError('不支持的记忆备份格式')
@@ -162,13 +176,25 @@ export async function importMemoryBackup(storage, raw) {
   return { imported: applied, total: merged.length }
 }
 
-export async function deleteMemory(storage, id) {
+async function deleteMemoryUnlocked(storage, id) {
   const key = clean(id, 80)
   if (!key) return false
   const items = await listMemories(storage), output = items.filter((item) => item.id !== key)
   if (output.length === items.length) return false
   await storage.set(STORAGE_KEY, output)
   return true
+}
+
+export function saveMemory(storage, input = {}) {
+  return withStorageMutation(storage, () => saveMemoryUnlocked(storage, input))
+}
+
+export function importMemoryBackup(storage, raw) {
+  return withStorageMutation(storage, () => importMemoryBackupUnlocked(storage, raw))
+}
+
+export function deleteMemory(storage, id) {
+  return withStorageMutation(storage, () => deleteMemoryUnlocked(storage, id))
 }
 
 export async function searchMemories(storage, query, limit = 6) {

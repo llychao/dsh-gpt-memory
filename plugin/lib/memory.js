@@ -1,3 +1,4 @@
+import { similarities } from './semantic.js'
 import { randomUUID } from 'node:crypto'
 
 export const STORAGE_KEY = 'memories.v2'
@@ -9,7 +10,7 @@ export const MAX_MEMORIES = 500
 // writes can silently overwrite one another.
 const mutationQueues = new WeakMap()
 
-function withStorageMutation(storage, operation) {
+export function withStorageMutation(storage, operation) {
   const previous = mutationQueues.get(storage) || Promise.resolve()
   const current = previous.catch(() => {}).then(operation)
   mutationQueues.set(storage, current)
@@ -38,6 +39,11 @@ function tokensOf(query) {
 
 function synonymTerms(terms) {
   const groups = [
+    ['简洁', '简短', '精炼', '直奔主题', '少说废话', 'concise', 'brief'],
+    ['职业', '工作', '从事', 'profession', 'occupation'],
+    ['称呼', '名字', '叫我', 'name'],
+    ['居住', '住在', '定居', '城市', 'live'],
+    ['饮食', '吃饭', '餐厅', '素食', 'vegetarian', 'food'],
     ['手机', '移动端', '安卓', 'android'],
     ['插件', '扩展', 'plugin'],
     ['记忆', '长期记忆', '偏好', 'memory'],
@@ -68,6 +74,7 @@ function normalizeStoredMemories(value) {
       title: clean(item.title, MAX_TITLE),
       content: clean(item.content, MAX_CONTENT),
       importance: Math.max(1, Math.min(5, Math.round(Number(item.importance) || 3))),
+      uses: Math.max(0, Math.floor(Number(item.uses) || 0)),
       createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : 0,
       updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0
     }))
@@ -98,10 +105,11 @@ function preferenceTopic(item) {
 
 function normalizeMemoryText(value) {
   return String(value || '').toLocaleLowerCase()
+    .replace(/c\+\+/g, 'cplusplus').replace(/c#/g, 'csharp')
     .replace(/[\s\p{P}\p{S}]+/gu, '')
 }
 
-const SENSITIVE_PATTERN = /(?:密码|口令|验证码|短信码|银行卡|信用卡|身份证|护照|私钥|助记词|恢复短语|密码短语|password|passwd|passcode|otp|verification code|bank account|credit card|debit card|social security|passport|private key|seed phrase|recovery phrase|mnemonic|api[ _-]?key|access token|refresh token|bearer token|secret)/iu
+export const SENSITIVE_PATTERN = /(?:sk-[a-z0-9_-]{12,}|密钥|令牌|token\s*[:=]|密码|口令|验证码|短信码|银行卡|信用卡|身份证|护照|私钥|助记词|恢复短语|密码短语|password|passwd|passcode|otp|verification code|bank account|credit card|debit card|social security|passport|private key|seed phrase|recovery phrase|mnemonic|api[ _-]?key|access token|refresh token|bearer token|secret)/iu
 
 async function saveMemoryUnlocked(storage, input = {}) {
   const title = clean(input.title, MAX_TITLE), content = clean(input.content, MAX_CONTENT)
@@ -114,21 +122,22 @@ async function saveMemoryUnlocked(storage, input = {}) {
   const normalizedContent = normalizeMemoryText(content)
   const normalizedTitle = normalizeMemoryText(title)
   const incomingTopic = preferenceTopic({ category, title, content })
-  const duplicate = !input.id && items.find((item) =>
-    item.category === category && (
-      normalizeMemoryText(item.content) === normalizedContent ||
-      normalizeMemoryText(item.title) === normalizedTitle ||
-      (incomingTopic && preferenceTopic(item) === incomingTopic)
-    )
-  )
-  const old = items.find((item) => item.id === clean(input.id, 80)) || duplicate
+  const same = item => item.category === category && (
+    normalizeMemoryText(item.content) === normalizedContent ||
+    normalizeMemoryText(item.title) === normalizedTitle ||
+    (incomingTopic && preferenceTopic(item) === incomingTopic))
+  const old = input.id ? items.find(item => item.id === clean(input.id, 80)) : items.find(same)
   const id = clean(input.id, 80) || old?.id || randomUUID()
   const now = Date.now()
-  const next = { id, category, title, content, importance: old ? Math.max(Number(old.importance) || 1, importance) : importance, createdAt: old?.createdAt || now, updatedAt: now }
-  const output = old ? items.map((item) => item.id === id ? next : item) : [next, ...items]
+  const merged = items.filter(item => item.id === id || (!input.id && same(item)))
+  const next = { id, category, title, content,
+    importance: input.id && Number.isFinite(rawImportance) ? importance : Math.max(importance, ...merged.map(m => m.importance)),
+    uses: merged.reduce((n, m) => n + m.uses, 0),
+    createdAt: old?.createdAt || now, updatedAt: now }
+  const output = [next, ...items.filter(item => !merged.includes(item))]
   if (!old && output.length > MAX_MEMORIES) throw new RangeError('记忆已达到500条上限，请先整理')
   await storage.set(STORAGE_KEY, output)
-  return next
+  return { ...next, updated: Boolean(old) }
 }
 
 async function importMemoryBackupUnlocked(storage, raw) {
@@ -155,7 +164,9 @@ async function importMemoryBackupUnlocked(storage, raw) {
   for (const rawItem of incoming) {
     const item = normalizeStoredMemories([rawItem])[0]
     const byId = merged.findIndex((entry) => entry.id === item.id)
-    const byTitle = byId < 0 ? merged.findIndex((entry) => entry.category === item.category && normalizeMemoryText(entry.title) === normalizeMemoryText(item.title)) : -1
+    const byTitle = byId < 0 ? merged.findIndex((entry) => entry.category === item.category && (normalizeMemoryText(entry.title) === normalizeMemoryText(item.title) ||
+      normalizeMemoryText(entry.content) === normalizeMemoryText(item.content) ||
+      (preferenceTopic(item) && preferenceTopic(item) === preferenceTopic(entry)))) : -1
     const index = byId >= 0 ? byId : byTitle
     if (index >= 0) {
       const local = merged[index]
@@ -197,12 +208,13 @@ export function deleteMemory(storage, id) {
   return withStorageMutation(storage, () => deleteMemoryUnlocked(storage, id))
 }
 
-export async function searchMemories(storage, query, limit = 6) {
+export async function searchMemories(storage, query, limit = 6, options = {}) {
   const terms = tokensOf(query)
   // Do not inject arbitrary recent memories for empty or punctuation-only prompts.
   if (!terms.length) return []
   const expandedTerms = synonymTerms(terms)
   const items = await listMemories(storage)
+  const vectors = options.semantic && !SENSITIVE_PATTERN.test(query) ? await similarities(query, items, fetch, options.vectorSignal) : new Map()
   const hits = []
   for (const item of items) {
     const title = String(item.title || '').toLocaleLowerCase()
@@ -226,7 +238,12 @@ export async function searchMemories(storage, query, limit = 6) {
     const normalizedBody = normalizeMemoryText(body)
     if (normalizedQuery.length >= 3 && normalizedTitle.includes(normalizedQuery)) score += 12
     else if (normalizedQuery.length >= 4 && normalizedBody.includes(normalizedQuery)) score += 5
-    if (score > 0) hits.push({ ...item, score: score + Math.max(1, Number(item.importance) || 3) })
+    score += (vectors.get(item.id) || 0) * 5
+    if (options.defaults && ['language', 'format', 'style'].includes(preferenceTopic(item))) score += 1
+    if (score > 0) {
+      const ageDays = Math.max(0, Date.now() - item.updatedAt) / 86400000
+      hits.push({ ...item, score: score + item.importance + 2 / (1 + ageDays / 30) + Math.min(2, Math.log2(1 + item.uses) / 2) })
+    }
   }
   hits.sort((a, b) => b.score - a.score || Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
   return hits.slice(0, Math.max(0, limit))
@@ -238,8 +255,8 @@ export function buildMemoryContext(items, maxChars = 1400) {
   const tail = '\n[/相关长期记忆]'
   let output = head
   for (const item of items) {
-    const line = '- ' + clean(item.category || 'general', 24) + '/' + clean(item.title, MAX_TITLE)
-      + '：' + clean(item.content, MAX_CONTENT) + '\n'
+    const line = '- ' + clean(item.category || 'general', 24).replace(/[\r\n\[\]]/g, ' ') + '/' + clean(item.title, MAX_TITLE).replace(/[\r\n\[\]]/g, ' ')
+      + '：' + clean(item.content, MAX_CONTENT).replace(/[\r\n\[\]]/g, ' ') + '\n'
     if (output.length + line.length + tail.length > maxChars) {
       const room = maxChars - output.length - tail.length
       if (room > 24) output += [...line].slice(0, room - 1).join('') + '…\n'

@@ -4,6 +4,16 @@
 
 
 A local-first long-term memory plugin for DSH and DSH-Go. It stores durable preferences, facts and project constraints, retrieves relevant memories before a new message is sent, and includes management pages in the DSH Web left sidebar and Settings.
+## Memory controls in 0.4.0
+
+Native and Web settings apply across the active profile.
+
+- Saved memory defaults on. DSH-Go requires before-send permission. Plain DSH uses agent/pre-step. Rules capture names, residence, occupation, common editors, programming languages and response preferences. Recognized corrections retain the ID. Ranking uses relevance, importance, recency and recall count. Native saves show a toast. Plain DSH asks the model to acknowledge saves.
+- Optional history starts empty and stores eligible new user drafts only, up to 100 excerpts of 600 characters. Up to three excerpts from the last 30 days are recalled. Expired entries are pruned on the next write. No assistant replies or pre-install chats are imported. Clear history separately. Backups exclude history and settings.
+- Temporary mode pauses automatic reads, writes and memory tools across all chats until switched off. Management remains available. Host logs and existing conversation context are unaffected.
+- Optional vector search requires Ollama on the engine host and `ollama pull bge-m3`. Queries and candidate texts go to 127.0.0.1:11434. Slow or offline requests fall back to lexical search. The native vector budget is 110 ms.
+- Native drafts may be recorded before send confirmation, even on cancellation. Filtering cannot catch every secret. Recalled text travels to the active chat model. Enable temporary mode before sensitive conversations.
+
 
 ## Compatibility
 
@@ -15,7 +25,6 @@ A local-first long-term memory plugin for DSH and DSH-Go. It stores durable pref
 
 - Local persistence through DSH-Go's plugin-private KV storage; memory is not uploaded to an external service.
 - After permission is granted, a before-send hook retrieves up to six relevant memories and appends them to the outgoing user message as clearly labeled context.
-- Retrieval combines Chinese bigrams, English tokens, relevance scoring and curated Chinese/English synonym expansion; it is lightweight lexical retrieval, not vector/embedding search.
 - Explicit “remember this” requests are captured automatically. Passwords, authentication codes, payment credentials, government IDs and private keys are rejected on automatic capture, manual saves and backup imports.
 - Model-facing tools: `memory_save`, `memory_search`, `memory_forget_candidates`, `memory_list`, `memory_export`, `memory_import`, and `memory_delete`.
 - Clear corrections to supported durable preferences update the existing canonical preference; language, format and response-style preferences also reconcile across differing titles to reduce conflicts.
@@ -75,11 +84,8 @@ A local source install links that directory, so keep it in place. Restart the DS
 
 ## Important boundaries
 
-1. The before-send hook is opt-in and disabled until the user grants permission.
 2. Context is appended to the outgoing user message; it does not modify a hidden System Prompt.
-3. DSH-Go lifecycle events expose metadata, not transcript text. Ordinary durable facts are saved when the model calls `memory_save`; the plugin does not secretly read session logs or run a background model.
 4. Plugin-private storage has a 1 MiB per-plugin quota; this implementation caps memories at 500.
-5. The plugin does not read credentials or make external network requests. Data stays on-device, but this version does not provide end-to-end encryption.
 6. User-reported device smoke test passed: the plugin loaded, saved a memory, and retrieved it in a subsequent question. The exact app version was not recorded; broader lifecycle, upgrade/migration, and long-session validation remain outstanding.
 
 ## Development

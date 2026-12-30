@@ -1,3 +1,4 @@
+import { controls, configure, clearHistory } from './runtime.js'
 import { deleteMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
 
 const ROUTE_PREFIX = '/dsh-gpt-memory'
@@ -91,17 +92,28 @@ export function createWebHandlers(getStorage) {
   }
 
   return {
+    async settings(req, res) {
+      requireMethod(req, 'POST')
+      const mode = await configure(storage(), await readJson(req))
+      json(res, 200, { ok: true, mode })
+    },
+    async clearHistory(req, res) {
+      requireMethod(req, 'POST')
+      await readJson(req)
+      await clearHistory(storage())
+      json(res, 200, { ok: true })
+    },
     async list(req, res) {
       requireMethod(req, 'GET')
       const memories = await listMemories(storage())
-      json(res, 200, { ok: true, memories })
+      json(res, 200, { ok: true, memories, mode: await controls(storage()) })
     },
     async search(req, res) {
       requireMethod(req, 'GET')
       const url = new URL(req.url || '/', 'http://127.0.0.1')
       const query = String(url.searchParams.get('q') || '')
       const limit = Math.max(1, Math.min(20, Number(url.searchParams.get('limit')) || 6))
-      const memories = await searchMemories(storage(), query, limit)
+      const memories = await searchMemories(storage(), query, limit, await controls(storage()))
       json(res, 200, { ok: true, memories })
     },
     async save(req, res) {
@@ -142,6 +154,8 @@ export function registerWebRoutes(ctx, getStorage) {
   const handlers = createWebHandlers(getStorage)
   const guard = createGuard(ctx)
   const routes = [
+    ['/settings', 'settings'],
+    ['/history/clear', 'clearHistory'],
     ['/memories', 'list'],
     ['/search', 'search'],
     ['/save', 'save'],

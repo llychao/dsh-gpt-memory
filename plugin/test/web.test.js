@@ -101,3 +101,14 @@ test('memory list stays in shared STORAGE_KEY slot', async () => {
     await rm(home, { recursive: true, force: true })
   }
 })
+
+test('Web controls validate flags, persist and clear history separately', async () => {
+  const db = fakeStorage()
+  const handlers = createWebHandlers(() => db)
+  await call(handlers.settings, { method: 'POST', body: { saved: false, history: true } })
+  assert.equal((await db.get('controls.v1')).saved, false)
+  await assert.rejects(call(handlers.settings, { method: 'POST', body: { saved: 'false' } }), /无效/)
+  await db.set('history.v1', ['test'])
+  await call(handlers.clearHistory, { method: 'POST', body: {} })
+  assert.deepEqual(await db.get('history.v1'), [])
+})

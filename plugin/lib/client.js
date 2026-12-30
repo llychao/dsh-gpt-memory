@@ -109,6 +109,16 @@ window.__ModuleLoader__.load({
     }
 
     function MemoryPanel() {
+      const [mode, setMode] = useState(null)
+      const updateMode = async (patch) => {
+        setSaving(true)
+        try {
+          if (patch) setMode((await postJson('/settings', patch)).mode)
+          else await postJson('/history/clear', {})
+          flash(patch ? '记忆设置已更新' : '插件历史已清空')
+        } catch (err) { setError(String(err.message || err)) }
+        finally { setSaving(false) }
+      }
       const [items, setItems] = useState([])
       const [loading, setLoading] = useState(true)
       const [error, setError] = useState('')
@@ -129,6 +139,7 @@ window.__ModuleLoader__.load({
         setLoading(true)
         try {
           const data = await getJson('/memories')
+          setMode(data.mode)
           setItems(Array.isArray(data.memories) ? data.memories : [])
           setError('')
         } catch (err) {
@@ -293,6 +304,21 @@ window.__ModuleLoader__.load({
             h(Button, { kind: 'primary', onClick: startCreate }, '＋ 新增记忆')
           )
         ),
+
+        mode ? h('section', { style: { background: T.card, borderRadius: T.radius, padding: '14px', marginBottom: '14px' } },
+          h('strong', null, mode.temporary ? '临时聊天中 · 所有会话暂停记忆' : '记忆设置'),
+          ...Object.entries({
+            temporary: '全局临时聊天（手动关闭后恢复）',
+            saved: '保存并引用长期记忆',
+            history: '引用历史消息（记录后续输入，最多 100 条，召回最近 30 天）',
+            semantic: '使用本机 Ollama 的 bge-m3 模型进行向量检索'
+          }).map(([key, title]) => h('label', { key, style: { display: 'block', margin: '10px 0', fontSize: '13px' } },
+            h('input', { type: 'checkbox', checked: mode[key], disabled: saving || (mode.temporary && key !== 'temporary'),
+              onChange: () => updateMode({ [key]: !mode[key] }) }), ' ', title)),
+          h(Button, { disabled: saving, onClick: () => {
+            if (window.confirm('确定清空插件记录的历史消息？此操作无法撤销。')) updateMode(null)
+          } }, '清空插件历史')
+        ) : null,
 
         // Feedback
         error ? h('div', {

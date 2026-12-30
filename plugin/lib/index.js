@@ -1,5 +1,6 @@
+import { controls, configure, clearHistory, processDraft } from './runtime.js'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { buildMemoryContext, deleteMemory, extractExplicitMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
+import { deleteMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
 import { createFileStorage } from './storage.js'
 import { registerWebRoutes } from './web.js'
 
@@ -8,7 +9,15 @@ export const inject = ['tools']
 const plain = (value) => [{ type: 'text', text: value }]
 
 function registerTools(ctx, storage) {
-  ctx.tools.register(defineTool({
+  const register = spec => ctx.tools.register(defineTool({
+    ...spec,
+    execute: async (...args) => {
+      const mode = await controls(storage)
+      if (mode.temporary || !mode.saved) throw new Error('当前已暂停长期记忆工具')
+      return spec.execute(...args)
+    }
+  }))
+  register({
     name: 'memory_save', host: 'independent',
     description: 'Save or update a durable, useful user preference, stable fact, or ongoing constraint in local long-term memory. Use when the user explicitly asks you to remember something, or when a clearly stable preference should help future conversations. Never save passwords, authentication codes, private keys, payment credentials, or other secrets. Pass id to update an existing memory.',
     parameters: {
@@ -21,16 +30,16 @@ function registerTools(ctx, storage) {
     output: {
       schema: { type: 'object', additionalProperties: false, properties: {
         id: { type: 'string', required: true }, title: { type: 'string', required: true },
-        category: { type: 'string', required: true }, saved: { type: 'boolean', required: true }
+        category: { type: 'string', required: true }, updated: { type: 'boolean', required: true }, saved: { type: 'boolean', required: true }
       } },
-      render: (_args, value) => plain('已保存长期记忆：' + value.title)
+      render: (_args, value) => plain((value.updated ? '已更新长期记忆：' : '已保存长期记忆：') + value.title)
     },
     execute: async (args) => {
       const item = await saveMemory(storage, args)
-      return { id: item.id, title: item.title, category: item.category, saved: true }
+      return { id: item.id, title: item.title, category: item.category, saved: true, updated: item.updated }
     }
-  }))
-  ctx.tools.register(defineTool({
+  })
+  register({
     name: 'memory_search', host: 'independent',
     description: 'Search local long-term memories relevant to the current user request. Use before answering when past preferences, project decisions, or constraints may matter. For a request to forget something, search first and show the exact matching memory; do not delete until the user confirms.',
     parameters: {
@@ -49,11 +58,11 @@ function registerTools(ctx, storage) {
       render: (_args, value) => plain(value.memories.map((m) => '- ' + m.title + '：' + m.content).join('\n') || '没有找到相关记忆。')
     },
     execute: async (args) => {
-      const memories = await searchMemories(storage, args.query, Math.max(1, Math.min(20, Number(args.limit) || 6)))
+      const memories = await searchMemories(storage, args.query, Math.max(1, Math.min(20, Number(args.limit) || 6)), await controls(storage))
       return { count: memories.length, memories: memories.map(({ id, title, category, content, importance }) => ({ id, title, category, content, importance })) }
     }
-  }))
-  ctx.tools.register(defineTool({
+  })
+  register({
     name: 'memory_forget_candidates', host: 'independent',
     description: 'Find candidate memories for a user request to forget or remove information. This tool is read-only and NEVER deletes anything. Show the exact candidates to the user and ask for clear confirmation before calling memory_delete with the chosen exact id. If multiple candidates match, ask which one.',
     parameters: {
@@ -73,8 +82,8 @@ function registerTools(ctx, storage) {
       const candidates = await searchMemories(storage, args.query, 20)
       return { count: candidates.length, candidates: candidates.map(({ id, title, category, content }) => ({ id, title, category, content })) }
     }
-  }))
-  ctx.tools.register(defineTool({
+  })
+  register({
     name: 'memory_list', host: 'independent',
     description: 'List saved long-term memories and their ids so they can be reviewed, updated, or deleted. Use offset and limit to page through all records; count is the total number of saved memories.',
     parameters: {
@@ -103,8 +112,8 @@ function registerTools(ctx, storage) {
       const nextOffset = offset + memories.length
       return { count: all.length, offset, limit, hasMore: nextOffset < all.length, nextOffset, memories }
     }
-  }))
-  ctx.tools.register(defineTool({
+  })
+  register({
     name: 'memory_export', host: 'independent',
     description: 'Export all local long-term memories as a JSON backup for the user to copy and store securely. This is read-only and does not upload data anywhere. Never include secrets; memories are already filtered at capture time, but review the export before sharing.',
     parameters: {},
@@ -120,8 +129,8 @@ function registerTools(ctx, storage) {
       const memories = await listMemories(storage)
       return { count: memories.length, exportedAt: new Date().toISOString(), json: JSON.stringify({ schemaVersion: 2, memories }, null, 2) }
     }
-  }))
-  ctx.tools.register(defineTool({
+  })
+  register({
     name: 'memory_import', host: 'independent',
     description: 'Restore a user-provided JSON backup created by memory_export. Validate the entire backup before writing; merge records without deleting unrelated local memories. Only import when the user explicitly asks to restore this backup. Never request or import secrets.',
     parameters: {
@@ -135,8 +144,8 @@ function registerTools(ctx, storage) {
       render: (_args, value) => plain('备份已合并：导入 ' + value.imported + ' 条，当前共 ' + value.total + ' 条；原有其他记忆未删除。')
     },
     execute: async (args) => importMemoryBackup(storage, args.json)
-  }))
-  ctx.tools.register(defineTool({
+  })
+  register({
     name: 'memory_delete', host: 'independent',
     description: 'Delete a saved long-term memory by its exact id. Use only after the user clearly confirms deletion of the specific memory shown by memory_search or memory_list. For vague forget requests, ask which match they mean; never delete all memories unless explicitly requested.',
     parameters: { id: { type: 'string', required: true, description: 'Exact memory id from memory_list or memory_search.' } },
@@ -147,10 +156,11 @@ function registerTools(ctx, storage) {
       render: (_args, value) => plain(value.deleted ? '已删除记忆。' : '未找到该记忆。')
     },
     execute: async (args) => ({ id: String(args.id || ''), deleted: await deleteMemory(storage, args.id) })
-  }))
+  })
 }
 
-function panelView(items) {
+const labels = { temporary: '全局临时聊天', saved: '长期记忆', history: '历史引用（记录新输入）', semantic: '本机 Ollama 向量检索' }
+function panelView(items, mode) {
   const rows = items.slice(0, 100).map((item) => ({
     title: item.title,
     subtitle: item.category + ' · ' + new Date(item.updatedAt).toLocaleDateString('zh-CN') + ' · ' + item.content,
@@ -161,6 +171,10 @@ function panelView(items) {
   return {
     type: 'stack',
     children: [
+      { type: 'list', items: Object.entries(labels).map(([id, title]) => ({
+        title, trailing: mode[id] ? '已开启' : '已关闭', icon: 'bookmark', action: { id }
+      })) },
+      { type: 'list', items: [{ title: '清空插件历史（不可恢复）', trailing: '清空', icon: 'bookmark', action: { id: 'clearHistory' } }] },
       { type: 'text', text: '已保存 ' + items.length + ' 条记忆。对话发送前会自动检索相关内容。', tone: 'muted' },
       ...(rows.length ? [{ type: 'list', items: rows }] : [{ type: 'callout', text: '还没有记忆。你可以告诉 AI“记住……”或让 AI 保存长期偏好。' }]),
       { type: 'text', text: '此面板最多显示 100 条记忆；可通过 memory_search 检索全部记忆，通过 memory_save 携带现有 ID 更新。', tone: 'muted' }
@@ -182,27 +196,45 @@ export function apply(ctx) {
   registerTools(ctx, storage)
   registerWebRoutes(ctx, () => storage)
 
+  async function contextFor(text, signal) {
+    try {
+      const context = await processDraft(storage, text, signal, Boolean(nativeStorage))
+      return signal?.aborted ? '' : context
+    } catch { return '' }
+  }
+
+  ctx.on?.('agent/pre-step', async ({ signal }, next) => {
+    const decision = await next()
+    if (nativeStorage || decision.kind !== 'enter' || signal?.aborted) return decision
+    const messages = []
+    for (const message of decision.messages) {
+      const text = message.source?.kind === 'user' && message.role === 'user'
+        ? message.content.filter(block => block.type === 'text').map(block => block.text).join('\n') : ''
+      const context = text && await contextFor(text, signal)
+      messages.push(context ? { ...message, content: [...message.content, { type: 'text', text: context }] } : message)
+    }
+    return { ...decision, messages }
+  })
+
   ctx.inject(['dshGo'], (nativeCtx) => {
     nativeStorage = nativeCtx.dshGo.storage
-    nativeCtx.dshGo.onBeforeSend(async ({ text: draft }, { signal }) => {
-      if (signal?.aborted) return { allow: true }
-      const explicit = extractExplicitMemory(draft)
-      if (explicit) {
-        try { await saveMemory(storage, explicit) } catch { /* fail-open; never block sending */ }
-        return { allow: true }
-      }
-      try {
-        const matches = await searchMemories(storage, draft, 6)
-        const context = buildMemoryContext(matches, 1400)
-        if (!context || signal?.aborted) return { allow: true }
-        return { allow: true, modifiedText: draft + '\n\n' + context }
-      } catch {
-        return { allow: true }
-      }
+    nativeCtx.dshGo.onBeforeSend(async ({ text }, { signal } = {}) => {
+      const context = await contextFor(text, signal)
+      if (context?.warning) return { allow: true, warning: context.warning }
+      return context ? { allow: true, modifiedText: text + '\n\n' + context } : { allow: true }
     })
     nativeCtx.dshGo.panel('memories', {
-      view: async () => panelView(await listMemories(storage)),
+      view: async () => panelView(await listMemories(storage), await controls(storage)),
       actions: {
+        ...Object.fromEntries(Object.keys(labels).map(key => [key, async scope => {
+          const mode = await configure(storage, { [key]: !(await controls(storage))[key] })
+          nativeCtx.dshGo.refresh('memories', scope)
+          return { toast: labels[key] + (mode[key] ? '已开启' : '已关闭') }
+        }])),
+        clearHistory: async () => {
+          await clearHistory(storage)
+          return { toast: '已清空插件历史' }
+        },
         delete: async (scope, event) => {
           const deleted = await deleteMemory(storage, event?.value?.id)
           nativeCtx.dshGo.refresh('memories', scope)

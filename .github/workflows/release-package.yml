@@ -40,3 +40,34 @@ jobs:
             gh release create "$TAG" --title "$TAG" --generate-notes
           fi
           gh release upload "$TAG" "$PACKAGE_FILE" dist/dsh-gpt-memory.tgz --clobber
+
+      - name: Sync npmmirror after publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE_NAME="$(node -p "require('./plugin/package.json').name")"
+          VERSION="$(node -p "require('./plugin/package.json').version")"
+          ENCODED_PACKAGE="$(PACKAGE_NAME="$PACKAGE_NAME" node -p 'encodeURIComponent(process.env.PACKAGE_NAME)')"
+
+          echo "Triggering npmmirror sync for ${PACKAGE_NAME}@${VERSION}"
+          curl -fsS -X PUT "https://registry-direct.npmmirror.com/${ENCODED_PACKAGE}/sync?sync_upstream=true"
+          echo
+
+          for attempt in $(seq 1 24); do
+            if curl -fsS "https://registry.npmmirror.com/${ENCODED_PACKAGE}" | VERSION="$VERSION" node -e '
+              let input = "";
+              process.stdin.on("data", (chunk) => input += chunk);
+              process.stdin.on("end", () => {
+                const data = JSON.parse(input);
+                process.exit(data.versions && data.versions[process.env.VERSION] ? 0 : 1);
+              });
+            '; then
+              echo "npmmirror sync confirmed: ${PACKAGE_NAME}@${VERSION}"
+              exit 0
+            fi
+            echo "Waiting for npmmirror... (${attempt}/24)"
+            sleep 5
+          done
+
+          echo "npmmirror sync not confirmed within timeout" >&2
+          exit 1

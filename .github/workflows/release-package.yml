@@ -41,6 +41,14 @@ jobs:
           fi
           gh release upload "$TAG" "$PACKAGE_FILE" dist/dsh-gpt-memory.tgz --clobber
 
+  sync-mirror:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
       - name: Sync npmmirror after publish
         shell: bash
         run: |
@@ -49,19 +57,26 @@ jobs:
           VERSION="$(node -p "require('./plugin/package.json').version")"
           ENCODED_PACKAGE="$(PACKAGE_NAME="$PACKAGE_NAME" node -p 'encodeURIComponent(process.env.PACKAGE_NAME)')"
 
+          # npm may accept a publish several minutes before serving the tarball.
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 8 "https://registry.npmjs.org/${ENCODED_PACKAGE}/${VERSION}" -o /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$ready" != true ]]; then
+            echo "npm version is not visible yet. Retry only the sync-mirror job." >&2
+            exit 1
+          fi
+
           echo "Triggering npmmirror sync for ${PACKAGE_NAME}@${VERSION}"
           curl -fsS -X PUT "https://registry-direct.npmmirror.com/${ENCODED_PACKAGE}/sync?sync_upstream=true"
           echo
 
           for attempt in $(seq 1 24); do
-            if curl -fsS "https://registry.npmmirror.com/${ENCODED_PACKAGE}" | VERSION="$VERSION" node -e '
-              let input = "";
-              process.stdin.on("data", (chunk) => input += chunk);
-              process.stdin.on("end", () => {
-                const data = JSON.parse(input);
-                process.exit(data.versions && data.versions[process.env.VERSION] ? 0 : 1);
-              });
-            '; then
+            if curl -fsS --max-time 8 "https://registry.npmmirror.com/${ENCODED_PACKAGE}/${VERSION}" -o /dev/null; then
               echo "npmmirror sync confirmed: ${PACKAGE_NAME}@${VERSION}"
               exit 0
             fi

@@ -112,3 +112,15 @@ test('Web controls validate flags, persist and clear history separately', async 
   await call(handlers.clearHistory, { method: 'POST', body: {} })
   assert.deepEqual(await db.get('history.v1'), [])
 })
+
+test('history can be reviewed and individually deleted, including legacy timestamps', async () => {
+  const db = fakeStorage()
+  const api = createWebHandlers(() => db)
+  await db.set('history.v1', [{ id: '123', content: '旧记录', updatedAt: 123 }, { id: 'abc', content: '保留', updatedAt: 456 }])
+  const remove = id => call(api.deleteHistoryEntry, { method: 'POST', body: { id } })
+  await assert.rejects(remove(''), /ID/)
+  assert.equal((await remove('123')).body.deleted, true)
+  assert.equal((await remove('123')).body.deleted, false)
+  assert.deepEqual((await call(api.history)).body.entries.map(x => x.content), ['保留'])
+  await assert.rejects(call(api.deleteHistoryEntry), /method/i)
+})

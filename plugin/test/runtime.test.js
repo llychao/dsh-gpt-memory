@@ -111,3 +111,41 @@ test('workflow changes update one dimension without overwriting the editor', asy
   assert.match(JSON.stringify(items), /Rust/)
   assert.equal(infer('详细解释这个项目'), null)
 })
+
+test('topic-specific follow-ups skip unrelated recent drafts', async () => {
+  const db = new Map()
+  await configure(db, { history: true })
+  for (const text of ['火星探测器计划于十月发射', '早餐买牛奶', '天气晴朗', '开会时间定在午后']) await processDraft(db, text)
+  const context = await processDraft(db, '继续火星探测器')
+  assert.match(context, /十月/)
+  assert.doesNotMatch(context, /牛奶|天气|开会/)
+  assert.equal(await processDraft(db, '继续海底隧道'), '')
+})
+
+test('questions and quoted requests do not overwrite personal facts', async () => {
+  const db = new Map()
+  await processDraft(db, '我叫阿林')
+  for (const text of ['我叫阿华吗？', '我叫阿华呢', '记住我叫什么了吗？', '举例，记住我叫小王']) {
+    assert.equal(infer(text), null)
+    await processDraft(db, text)
+  }
+  assert.deepEqual((await listMemories(db)).map(x => x.content), ['我叫阿林'])
+})
+
+test('negative instructions skip both capture and history', async () => {
+  const db = new Map()
+  await configure(db, { history: true })
+  for (const text of ['请勿保存我叫阿华', '不要 记录这个地址', 'Do not remember my name', 'Don’t store this']) {
+    assert.equal(await processDraft(db, text), '')
+  }
+  assert.equal(db.size, 1)
+})
+
+test('global language changes preserve project and compound preferences', async () => {
+  const db = new Map()
+  await saveMemory(db, { category: 'preference', title: '项目文档', content: '使用英文' })
+  await saveMemory(db, { category: 'preference', title: '报告排版', content: '中文表格' })
+  await processDraft(db, '我偏好中文回答')
+  await processDraft(db, '以后用英文回答')
+  assert.equal((await listMemories(db)).length, 3)
+})

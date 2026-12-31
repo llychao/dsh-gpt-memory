@@ -15,6 +15,8 @@ Native and Web settings apply across the active profile.
 - Native drafts may be recorded before send confirmation, even on cancellation. Filtering cannot catch every secret. Recalled text travels to the active chat model. Enable temporary mode before sensitive conversations.
 
 
+Review and delete individual plugin history entries in Web settings, even when history is disabled. Deletion leaves host conversations and saved memories intact. Named follow-ups search by topic. A standalone “continue” recalls recent inputs.
+
 ## Compatibility
 
 - **Minimum DSH-Go app version: 2.2.0**

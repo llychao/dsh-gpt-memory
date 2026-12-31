@@ -110,11 +110,26 @@ window.__ModuleLoader__.load({
 
     function MemoryPanel() {
       const [mode, setMode] = useState(null)
+      const [historyRows, setHistoryRows] = useState(null)
+      const manageHistory = async (id) => {
+        setSaving(true)
+        try {
+          if (id) {
+            const result = await postJson('/history/delete', { id })
+            flash(result.deleted ? '已删除历史消息' : '该消息已不存在')
+          }
+          setHistoryRows((await getJson('/history')).entries)
+        } catch (err) { setError(String(err.message || err)) }
+        finally { setSaving(false) }
+      }
       const updateMode = async (patch) => {
         setSaving(true)
         try {
           if (patch) setMode((await postJson('/settings', patch)).mode)
-          else await postJson('/history/clear', {})
+          else {
+            await postJson('/history/clear', {})
+            setHistoryRows(null)
+          }
           flash(patch ? '记忆设置已更新' : '插件历史已清空')
         } catch (err) { setError(String(err.message || err)) }
         finally { setSaving(false) }
@@ -315,6 +330,18 @@ window.__ModuleLoader__.load({
           }).map(([key, title]) => h('label', { key, style: { display: 'block', margin: '10px 0', fontSize: '13px' } },
             h('input', { type: 'checkbox', checked: mode[key], disabled: saving || (mode.temporary && key !== 'temporary'),
               onChange: () => updateMode({ [key]: !mode[key] }) }), ' ', title)),
+          h(Button, { disabled: saving, onClick: () => historyRows ? setHistoryRows(null) : manageHistory() },
+            historyRows ? '收起历史' : '查看插件历史'),
+          historyRows ? h('div', { style: { maxHeight: '320px', overflowY: 'auto', margin: '12px 0' } },
+            historyRows.length ? historyRows.map(row => h('article', { key: row.id,
+              style: { padding: '10px', borderBottom: '1px solid ' + T.stroke, overflowWrap: 'anywhere' } },
+              h('small', null, formatTime(row.updatedAt)),
+              h('p', { style: { whiteSpace: 'pre-wrap' } }, row.content),
+              h(Button, { disabled: saving, onClick: () => {
+                if (window.confirm('删除这条插件历史消息？')) manageHistory(row.id)
+              } }, '删除此条')
+            )) : '暂无插件历史'
+          ) : null,
           h(Button, { disabled: saving, onClick: () => {
             if (window.confirm('确定清空插件记录的历史消息？此操作无法撤销。')) updateMode(null)
           } }, '清空插件历史')

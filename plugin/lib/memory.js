@@ -96,11 +96,14 @@ export async function listMemories(storage) {
 
 function preferenceTopic(item) {
   if (item?.category !== 'preference') return ''
+  // Keep scoped and compound preferences out of global topic reconciliation.
+  if (/项目|仓库|代码库|文档|翻译|project|repository/i.test(item.title + ' ' + item.content)) return ''
   const text = normalizeMemoryText(String(item.title || '') + String(item.content || ''))
-  if (/(简体中文|繁体中文|中文|英文|英语|日文|日语|回答语言|回复语言)/u.test(text)) return 'language'
-  if (/(markdown|表格|列表|项目符号|格式偏好|输出格式)/iu.test(text)) return 'format'
-  if (/(简洁|详细|简短|展开|解释深度|回答风格)/u.test(text)) return 'style'
-  return ''
+  const topics = []
+  if (/简体中文|繁体中文|中文|英文|英语|日文|日语|回答语言|回复语言/u.test(text)) topics.push('language')
+  if (/markdown|表格|列表|项目符号|格式偏好|输出格式/iu.test(text)) topics.push('format')
+  if (/简洁|详细|简短|展开|解释深度|回答风格/u.test(text)) topics.push('style')
+  return topics.length === 1 ? topics[0] : ''
 }
 
 function normalizeMemoryText(value) {

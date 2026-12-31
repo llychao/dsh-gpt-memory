@@ -1,4 +1,4 @@
-import { controls, configure, clearHistory } from './runtime.js'
+import { controls, configure, clearHistory, listHistory, deleteHistory } from './runtime.js'
 import { deleteMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
 
 const ROUTE_PREFIX = '/dsh-gpt-memory'
@@ -97,6 +97,15 @@ export function createWebHandlers(getStorage) {
       const mode = await configure(storage(), await readJson(req))
       json(res, 200, { ok: true, mode })
     },
+    async history(req, res) {
+      requireMethod(req, 'GET')
+      json(res, 200, { ok: true, entries: await listHistory(storage()) })
+    },
+    async deleteHistoryEntry(req, res) {
+      requireMethod(req, 'POST')
+      const { id } = await readJson(req)
+      json(res, 200, { ok: true, deleted: await deleteHistory(storage(), id) })
+    },
     async clearHistory(req, res) {
       requireMethod(req, 'POST')
       await readJson(req)
@@ -155,6 +164,8 @@ export function registerWebRoutes(ctx, getStorage) {
   const guard = createGuard(ctx)
   const routes = [
     ['/settings', 'settings'],
+    ['/history', 'history'],
+    ['/history/delete', 'deleteHistoryEntry'],
     ['/history/clear', 'clearHistory'],
     ['/memories', 'list'],
     ['/search', 'search'],

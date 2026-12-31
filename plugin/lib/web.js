@@ -1,3 +1,5 @@
+import { projects, selectProject, scopeFor } from './projects.js'
+import { reviewHistory } from './review.js'
 import { controls, configure, clearHistory, listHistory, deleteHistory } from './runtime.js'
 import { deleteMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
 
@@ -84,7 +86,7 @@ function requireMethod(req, method) {
  * Create the HTTP handlers without registering them. Keeping this separate
  * makes the routes easy to exercise in unit tests with a fake storage object.
  */
-export function createWebHandlers(getStorage) {
+export function createWebHandlers(getStorage, root = getStorage, state) {
   function storage() {
     const value = getStorage()
     if (!value) throw Object.assign(new Error('记忆存储暂不可用'), { status: 503 })
@@ -92,6 +94,16 @@ export function createWebHandlers(getStorage) {
   }
 
   return {
+    async project(req, res) {
+      requireMethod(req, 'POST')
+      const { name, active } = await readJson(req)
+      json(res, 200, { ok: true, projects: await selectProject(root(), name, active) })
+    },
+    async review(req, res) {
+      requireMethod(req, 'POST')
+      await readJson(req)
+      json(res, 200, { ok: true, candidates: await reviewHistory(storage()) })
+    },
     async settings(req, res) {
       requireMethod(req, 'POST')
       const mode = await configure(storage(), await readJson(req))
@@ -115,7 +127,7 @@ export function createWebHandlers(getStorage) {
     async list(req, res) {
       requireMethod(req, 'GET')
       const memories = await listMemories(storage())
-      json(res, 200, { ok: true, memories, mode: await controls(storage()) })
+      json(res, 200, { ok: true, memories, projects: state, mode: await controls(storage()) })
     },
     async search(req, res) {
       requireMethod(req, 'GET')
@@ -160,9 +172,10 @@ export function createWebHandlers(getStorage) {
  * working and simply do not expose these routes.
  */
 export function registerWebRoutes(ctx, getStorage) {
-  const handlers = createWebHandlers(getStorage)
   const guard = createGuard(ctx)
   const routes = [
+    ['/project', 'project'],
+    ['/review', 'review'],
     ['/settings', 'settings'],
     ['/history', 'history'],
     ['/history/delete', 'deleteHistoryEntry'],
@@ -185,6 +198,14 @@ export function registerWebRoutes(ctx, getStorage) {
           return
         }
         try {
+          const root = getStorage()
+          const state = await projects(root)
+          const expected = req.headers['x-memory-project']
+          if (handler !== 'list' && (expected || '') !== encodeURIComponent(state.active)) {
+            return json(res, 409, { ok: false, error: '当前项目已改变，请刷新页面' })
+          }
+          const scoped = scopeFor(root, state.active)
+          const handlers = createWebHandlers(() => scoped, getStorage, state)
           await handlers[handler](req, res)
         } catch (error) {
           const status = Number(error && error.status) || (error instanceof TypeError || error instanceof RangeError ? 400 : 500)

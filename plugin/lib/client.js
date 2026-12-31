@@ -48,13 +48,6 @@ window.__ModuleLoader__.load({
       return data
     }
 
-    const getJson = (path) => request(path)
-    const postJson = (path, body) => request(path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body || {})
-    })
-
     function formatTime(value) {
       const d = new Date(Number(value) || value)
       if (Number.isNaN(d.getTime())) return ''
@@ -109,6 +102,35 @@ window.__ModuleLoader__.load({
     }
 
     function MemoryPanel() {
+      const [space, setSpace] = useState({ active: '', names: [''] })
+      const [projectName, setProjectName] = useState('')
+      const [candidates, setCandidates] = useState([])
+      const editor = useRef(null)
+      const headers = { 'x-memory-project': encodeURIComponent(space.active) }
+      const getJson = path => request(path, { headers })
+      const postJson = (path, body) => request(path, {
+        method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify(body || {})
+      })
+      const switchSpace = async name => {
+        if (space.active === name || !window.confirm('所有会话将切换到' + (name || '默认空间') + '，请先结束进行中的对话。继续？')) return
+        setSaving(true)
+        try {
+          await postJson('/project', { name, active: space.active })
+          setProjectName('')
+          await load()
+        } catch (err) { setError(err.message) }
+        finally { setSaving(false) }
+      }
+      const review = async () => {
+        setSaving(true)
+        try {
+          const result = await postJson('/review', {})
+          setCandidates(result.candidates)
+          flash(result.candidates.length ? '请核对候选内容，保存后才会生效' : '未找到适合保存的内容')
+        } catch (err) { setError(err.message) }
+        finally { setSaving(false) }
+      }
       const [mode, setMode] = useState(null)
       const [historyRows, setHistoryRows] = useState(null)
       const manageHistory = async (id) => {
@@ -116,6 +138,7 @@ window.__ModuleLoader__.load({
         try {
           if (id) {
             const result = await postJson('/history/delete', { id })
+            setCandidates([])
             flash(result.deleted ? '已删除历史消息' : '该消息已不存在')
           }
           setHistoryRows((await getJson('/history')).entries)
@@ -125,8 +148,12 @@ window.__ModuleLoader__.load({
       const updateMode = async (patch) => {
         setSaving(true)
         try {
-          if (patch) setMode((await postJson('/settings', patch)).mode)
+          if (patch) {
+            setMode((await postJson('/settings', patch)).mode)
+            setCandidates([])
+          }
           else {
+            setCandidates([])
             await postJson('/history/clear', {})
             setHistoryRows(null)
           }
@@ -153,7 +180,13 @@ window.__ModuleLoader__.load({
       const load = useCallback(async () => {
         setLoading(true)
         try {
-          const data = await getJson('/memories')
+          const data = await request('/memories')
+          setSpace(data.projects)
+          setHistoryRows(null)
+          setCandidates([])
+          setEditing(null)
+          setConfirmId('')
+          setNotice('')
           setMode(data.mode)
           setItems(Array.isArray(data.memories) ? data.memories : [])
           setError('')
@@ -166,6 +199,9 @@ window.__ModuleLoader__.load({
 
       useEffect(() => { load() }, [load])
 
+      useEffect(() => {
+        if (editing) editor.current?.scrollIntoView({ block: 'nearest' })
+      }, [editing?.id])
       const filtered = useMemo(() => {
         const q = query.trim().toLocaleLowerCase()
         if (!q) return items
@@ -212,6 +248,8 @@ window.__ModuleLoader__.load({
         setSaving(true)
         setError('')
         try {
+          const existing = items.find(m => m.category === editing.category.trim() && m.title === editing.title.trim())
+          if (!editing.id && existing && !window.confirm('已有同名记忆，确定覆盖以下内容？\n' + existing.content)) return
           await postJson('/save', {
             id: editing.id || undefined,
             category: editing.category.trim() || 'general',
@@ -282,9 +320,26 @@ window.__ModuleLoader__.load({
         color: T.text, fontSize: '14px', boxSizing: 'border-box'
       }
 
-      return h('div', { style: page },
+      return h('div', { style: { ...page, containerType: 'inline-size', overflowWrap: 'anywhere' }, className: 'dsh-memory' },
+        h('style', null, `
+          .dsh-memory * { min-width:0; box-sizing:border-box }
+          .dsh-memory summary { cursor:pointer; padding:12px 0; font-weight:600 }
+          .dsh-memory button { max-width:100%; touch-action:manipulation }
+          .dsh-memory .tools {display:flex; flex-wrap:wrap; gap:8px}
+          @container (max-width: 560px) {
+            .dsh-memory .tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100% }
+            .dsh-memory .fields { grid-template-columns:minmax(0,1fr)!important }
+            .dsh-memory button,.dsh-memory input:not([type=checkbox]),.dsh-memory select {min-height:44px!important}
+            .dsh-memory button {white-space:normal!important; padding:8px!important}
+            .dsh-memory input,.dsh-memory textarea,.dsh-memory select {font-size:16px!important}
+            .dsh-memory label:has(input[type=checkbox]) {display:flex!important;align-items:center;gap:8px;min-height:44px;margin:0!important}
+            .dsh-memory input[type=checkbox] {width:20px;height:20px;flex:none}
+            .dsh-memory .stamp {flex-basis:100%}
+            .dsh-memory .head {padding:12px!important;gap:10px!important}
+          }
+        `),
         // Header
-        h('div', {
+        h('div', { className: 'head',
           style: {
             display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap',
             padding: '18px 20px', borderRadius: 'calc(' + T.radius + ' + 4px)',
@@ -294,7 +349,7 @@ window.__ModuleLoader__.load({
           }
         },
           h(Logo, { size: 46 }),
-          h('div', { style: { flex: '1 1 220px', minWidth: 0 } },
+          h('div', { style: { flex: '1 1 150px', minWidth: 0 } },
             h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
               h('h2', { style: { margin: 0, fontSize: '20px', fontWeight: 700, letterSpacing: '-0.01em' } }, 'dsh-gpt-memory'),
               h('span', {
@@ -305,11 +360,11 @@ window.__ModuleLoader__.load({
               }, items.length + ' 条记忆')
             ),
             h('div', { style: { marginTop: '4px', color: T.sub, fontSize: '13px' } },
-              '跨会话长期记忆：对话发送前自动检索，保存在本机，不会上传。'
+              '记忆保存在本机，召回内容会随消息发给模型。'
             )
           ),
-          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-            h(Button, { onClick: load, disabled: loading }, loading ? '刷新中…' : '刷新'),
+          h('div', { className: 'tools' },
+            h(Button, { onClick: load, disabled: loading || saving || !!editing }, loading ? '刷新中…' : '刷新'),
             h(Button, { onClick: exportBackup, disabled: loading }, '导出备份'),
             h(Button, { onClick: () => fileRef.current && fileRef.current.click(), disabled: importing }, importing ? '导入中…' : '导入备份'),
             h('input', {
@@ -320,8 +375,24 @@ window.__ModuleLoader__.load({
           )
         ),
 
-        mode ? h('section', { style: { background: T.card, borderRadius: T.radius, padding: '14px', marginBottom: '14px' } },
-          h('strong', null, mode.temporary ? '临时聊天中 · 所有会话暂停记忆' : '记忆设置'),
+        mode ? h('details', { style: { marginBottom: '8px' } },
+          h('summary', null, '当前项目 · ' + (space.active || '默认空间')),
+          h('p', null, '切换影响当前配置的所有会话。记忆、历史和备份按项目独立。'),
+          h('select', { style: inputStyle, value: space.active, disabled: saving || !!editing || loading, 'aria-label': '切换项目',
+            onChange: e => switchSpace(e.target.value) },
+            space.names.map(n => h('option', { key: n, value: n }, n || '默认空间'))),
+          h('div', { style: { display: 'flex', gap: '8px', marginTop: '8px' } },
+            h('input', { style: inputStyle, placeholder: '新项目名称', maxLength: 48, value: projectName, onChange: e => setProjectName(e.target.value) }),
+            h(Button, { style: { flex: 'none' }, disabled: saving || !!editing || loading || !projectName.trim(), onClick: () => switchSpace(projectName.trim()) }, '创建并切换'))
+        ) : null,
+        h('details', null, h('summary', null, '用户画像 · 当前项目'),
+          ...['profile','preference','habit','workflow'].map((key,i) => {
+            const rows = items.filter(m => m.category === key)
+            return h('div', { key }, h('strong', null, ['个人信息','回答偏好','习惯','工作方式'][i]),
+              rows.length ? rows.map(m => h('p', { key: m.id }, m.title + ' · ' + m.content, ' ', h(Button, { onClick: () => startEdit(m) }, '编辑'))) : ' · 暂无')
+          })),
+        mode ? h('details', { style: { background: T.card, borderRadius: T.radius, padding: '14px', marginBottom: '14px' } },
+          h('summary', null, mode.temporary ? '临时聊天中 · 所有会话暂停记忆' : '记忆设置'),
           ...Object.entries({
             temporary: '全局临时聊天（手动关闭后恢复）',
             saved: '保存并引用长期记忆',
@@ -330,6 +401,12 @@ window.__ModuleLoader__.load({
           }).map(([key, title]) => h('label', { key, style: { display: 'block', margin: '10px 0', fontSize: '13px' } },
             h('input', { type: 'checkbox', checked: mode[key], disabled: saving || (mode.temporary && key !== 'temporary'),
               onChange: () => updateMode({ [key]: !mode[key] }) }), ' ', title)),
+          mode.saved && mode.history && !mode.temporary ? h('div', null,
+            h('p', null, '将最近最多 12 条输入发送给本机 Ollama（qwen2.5:3b），生成画像候选与续聊摘要。'),
+            h(Button, { disabled: saving, onClick: review }, '整理近期输入'),
+            candidates.map((m,i) => h('p', { key: i }, m.title + ' · ' + m.content, ' ',
+              h(Button, { onClick: () => startEdit({ ...m, id: '' }) }, '核对并编辑')))
+          ) : null,
           h(Button, { disabled: saving, onClick: () => historyRows ? setHistoryRows(null) : manageHistory() },
             historyRows ? '收起历史' : '查看插件历史'),
           historyRows ? h('div', { style: { maxHeight: '320px', overflowY: 'auto', margin: '12px 0' } },
@@ -367,7 +444,7 @@ window.__ModuleLoader__.load({
         }, notice) : null,
 
         // Editing form
-        editing ? h('div', {
+        editing ? h('div', { ref: editor,
           style: {
             border: '1px solid color-mix(in srgb, ' + T.accent + ' 36%, ' + T.stroke + ')',
             borderRadius: 'calc(' + T.radius + ' + 2px)', background: T.card,
@@ -378,7 +455,7 @@ window.__ModuleLoader__.load({
             h('div', { style: { fontWeight: 650, fontSize: '15px' } }, editing.id ? '编辑记忆' : '新增记忆'),
             h(Button, { kind: 'ghost', onClick: () => setEditing(null), disabled: saving, style: { padding: '4px 8px' } }, '关闭')
           ),
-          h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '10px' } },
+          h('div', { className: 'fields', style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '10px' } },
             h('label', { style: { display: 'grid', gap: '5px', fontSize: '12px', color: T.sub } },
               '标题',
               h('input', {
@@ -387,7 +464,7 @@ window.__ModuleLoader__.load({
                 onChange: (e) => setEditing(Object.assign({}, editing, { title: e.target.value }))
               })
             ),
-            h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 130px', gap: '10px' } },
+            h('div', { className: 'fields', style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 130px', gap: '10px' } },
               h('label', { style: { display: 'grid', gap: '5px', fontSize: '12px', color: T.sub } },
                 '类别',
                 h('input', {
@@ -503,7 +580,7 @@ window.__ModuleLoader__.load({
                         marginTop: '10px', paddingTop: '9px', borderTop: '1px solid ' + T.stroke
                       }
                     },
-                      h('span', { style: { fontSize: '12px', color: T.muted, marginRight: 'auto' } },
+                      h('span', { className: 'stamp', style: { fontSize: '12px', color: T.muted, marginRight: 'auto' } },
                         '更新于 ' + formatTime(item.updatedAt || item.createdAt)
                       ),
                       confirmId === item.id
@@ -533,8 +610,8 @@ window.__ModuleLoader__.load({
     function MemoryMainPanel() {
       return h('div', {
         style: {
-          minHeight: '100%', boxSizing: 'border-box', overflowY: 'auto',
-          padding: '22px 26px 44px', background: 'var(--dsw-alias-bg-layer-1, #ffffff)'
+          height: '100%', minHeight: 0, boxSizing: 'border-box', overflowY: 'auto',
+          padding: '12px clamp(4px, 2vw, 26px) calc(44px + env(safe-area-inset-bottom))', background: 'var(--dsw-alias-bg-layer-1, #ffffff)'
         }
       }, h(MemoryPanel))
     }

@@ -119,7 +119,11 @@ export async function processDraft(storage, draft, signal, native = false) {
   if (mode.saved) {
     const matches = await searchMemories(storage, text, 6, { ...mode, defaults: true, vectorSignal })
     if (signal?.aborted) return ''
-    const context = buildMemoryContext(matches)
+    if (followUp.test(text) && generic.test(text.replace(followUp, '').trim())) {
+      const recap = (await listMemories(storage)).find(m => m.category === 'recap')
+      if (recap && !matches.some(m => m.id === recap.id)) matches.unshift(recap)
+    }
+    const context = buildMemoryContext(matches.slice(0, 6))
     if (context) {
       parts.push(context)
       await withStorageMutation(storage, async () => {

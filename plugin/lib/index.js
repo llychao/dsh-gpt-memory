@@ -1,3 +1,4 @@
+import { currentScope, projects, scopeFor, selectProject } from './projects.js'
 import { controls, configure, clearHistory, processDraft } from './runtime.js'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { deleteMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
@@ -8,13 +9,14 @@ export const name = 'dsh-gpt-memory'
 export const inject = ['tools']
 const plain = (value) => [{ type: 'text', text: value }]
 
-function registerTools(ctx, storage) {
+function registerTools(ctx, root) {
   const register = spec => ctx.tools.register(defineTool({
     ...spec,
     execute: async (...args) => {
+      const storage = await currentScope(root)
       const mode = await controls(storage)
       if (mode.temporary || !mode.saved) throw new Error('当前已暂停长期记忆工具')
-      return spec.execute(...args)
+      return spec.execute(args[0], storage)
     }
   }))
   register({
@@ -34,7 +36,7 @@ function registerTools(ctx, storage) {
       } },
       render: (_args, value) => plain((value.updated ? '已更新长期记忆：' : '已保存长期记忆：') + value.title)
     },
-    execute: async (args) => {
+    execute: async (args, storage) => {
       const item = await saveMemory(storage, args)
       return { id: item.id, title: item.title, category: item.category, saved: true, updated: item.updated }
     }
@@ -57,7 +59,7 @@ function registerTools(ctx, storage) {
       } },
       render: (_args, value) => plain(value.memories.map((m) => '- ' + m.title + '：' + m.content).join('\n') || '没有找到相关记忆。')
     },
-    execute: async (args) => {
+    execute: async (args, storage) => {
       const memories = await searchMemories(storage, args.query, Math.max(1, Math.min(20, Number(args.limit) || 6)), await controls(storage))
       return { count: memories.length, memories: memories.map(({ id, title, category, content, importance }) => ({ id, title, category, content, importance })) }
     }
@@ -78,7 +80,7 @@ function registerTools(ctx, storage) {
       } },
       render: (_args, value) => plain(value.candidates.map((m) => '[' + m.id + '] ' + m.title + '：' + m.content).join('\n') || '没有找到匹配的记忆；未执行删除。')
     },
-    execute: async (args) => {
+    execute: async (args, storage) => {
       const candidates = await searchMemories(storage, args.query, 20)
       return { count: candidates.length, candidates: candidates.map(({ id, title, category, content }) => ({ id, title, category, content })) }
     }
@@ -104,7 +106,7 @@ function registerTools(ctx, storage) {
       } },
       render: (_args, value) => plain('共 ' + value.count + ' 条长期记忆；本页 ' + value.memories.length + ' 条（从第 ' + (value.offset + 1) + ' 条开始）。' + (value.hasMore ? '下一页 offset=' + value.nextOffset + '。' : '已到最后一页。') + '\\n' + value.memories.map((m) => '[' + m.id + '] ' + m.title + '：' + m.content).join('\\n'))
     },
-    execute: async (args = {}) => {
+    execute: async (args = {}, storage) => {
       const all = await listMemories(storage)
       const offset = Math.max(0, Math.min(all.length, Math.floor(Number(args.offset) || 0)))
       const limit = Math.max(1, Math.min(100, Math.floor(Number(args.limit) || 100)))
@@ -125,7 +127,7 @@ function registerTools(ctx, storage) {
       } },
       render: (_args, value) => plain('已生成本地记忆备份（' + value.count + ' 条）。请复制并妥善保存以下 JSON：\n' + value.json)
     },
-    execute: async () => {
+    execute: async (_, storage) => {
       const memories = await listMemories(storage)
       return { count: memories.length, exportedAt: new Date().toISOString(), json: JSON.stringify({ schemaVersion: 2, memories }, null, 2) }
     }
@@ -143,7 +145,7 @@ function registerTools(ctx, storage) {
       } },
       render: (_args, value) => plain('备份已合并：导入 ' + value.imported + ' 条，当前共 ' + value.total + ' 条；原有其他记忆未删除。')
     },
-    execute: async (args) => importMemoryBackup(storage, args.json)
+    execute: async (args, storage) => importMemoryBackup(storage, args.json)
   })
   register({
     name: 'memory_delete', host: 'independent',
@@ -155,31 +157,51 @@ function registerTools(ctx, storage) {
       } },
       render: (_args, value) => plain(value.deleted ? '已删除记忆。' : '未找到该记忆。')
     },
-    execute: async (args) => ({ id: String(args.id || ''), deleted: await deleteMemory(storage, args.id) })
+    execute: async (args, storage) => ({ id: String(args.id || ''), deleted: await deleteMemory(storage, args.id) })
   })
 }
 
-const labels = { temporary: '全局临时聊天', saved: '长期记忆', history: '历史引用（记录新输入）', semantic: '本机 Ollama 向量检索' }
-function panelView(items, mode) {
-  const rows = items.slice(0, 100).map((item) => ({
-    title: item.title,
-    subtitle: item.category + ' · ' + new Date(item.updatedAt).toLocaleDateString('zh-CN') + ' · ' + item.content,
-    trailing: '删除',
-    icon: 'bookmark',
-    action: { id: 'delete', args: { id: item.id } }
-  }))
-  return {
-    type: 'stack',
-    children: [
-      { type: 'list', items: Object.entries(labels).map(([id, title]) => ({
-        title, trailing: mode[id] ? '已开启' : '已关闭', icon: 'bookmark', action: { id }
-      })) },
-      { type: 'list', items: [{ title: '清空插件历史（不可恢复）', trailing: '清空', icon: 'bookmark', action: { id: 'clearHistory' } }] },
-      { type: 'text', text: '已保存 ' + items.length + ' 条记忆。对话发送前会自动检索相关内容。', tone: 'muted' },
-      ...(rows.length ? [{ type: 'list', items: rows }] : [{ type: 'callout', text: '还没有记忆。你可以告诉 AI“记住……”或让 AI 保存长期偏好。' }]),
-      { type: 'text', text: '此面板最多显示 100 条记忆；可通过 memory_search 检索全部记忆，通过 memory_save 携带现有 ID 更新。', tone: 'muted' }
-    ]
+const labels = { temporary: '全局临时聊天', saved: '长期记忆', history: '历史引用', semantic: '本机向量检索' }
+const clip = (text, n) => [...text].length > n ? [...text].slice(0, n).join('') + '…' : text
+const row = (title, trailing, id, args = {}, subtitle) => ({
+  title, trailing, icon: 'bookmark', action: { id, args }, ...(subtitle ? { subtitle } : {})
+})
+const list = items => ({ type: 'list', items })
+const note = text => ({ type: 'text', text })
+
+export function panelView(items, mode, state, nav = {}) {
+  const active = state.active
+  const children = [note('项目 · ' + (active || '默认空间'))]
+  const back = row('返回记忆列表', '返回', 'navigate', { active, page: nav.page || 0 })
+  const detail = items.find(m => m.id === nav.detail)
+  if (detail) {
+    children.push(list([back]), note(detail.title), note(detail.content),
+      list([row('删除这条记忆', '确认删除', 'delete', { active, id: detail.id })]))
+  } else if (nav.settings) {
+    children.push(list([back]), note('设置影响所有会话'),
+      list(Object.entries(labels).map(([id, title]) => row(title, mode[id] ? '已开启' : '已关闭', id))),
+      note('在 Web 管理页创建项目。切换前请结束当前对话。'))
+    const alternatives = state.names.filter(n => n !== active)
+    if (alternatives.length) children.push(list(alternatives.map(name =>
+      row(clip(name || '默认空间', 16), '切换', 'switchProject', { name, active }))))
+    children.push(list([nav.confirmClear
+      ? row('不可恢复', '确认清空', 'clearHistory', { active })
+      : row('清空项目历史', '清空', 'navigate', { active, settings: true, confirmClear: true })]))
+  } else {
+    const pages = Math.max(1, Math.ceil(items.length / 8))
+    const page = Math.min(pages - 1, Math.max(0, Number(nav.page) || 0))
+    children.push(list([row(mode.temporary ? '临时聊天中' : '项目与记忆设置', '设置', 'navigate', { settings: true, active, page })]),
+      note(items.length + ' 条记忆 · ' + (page + 1) + '/' + pages))
+    const rows = items.slice(page * 8, page * 8 + 8).map(m => row(clip(m.title, 18), '查看', 'navigate',
+      { active, detail: m.id, page }, clip(m.content.replace(/\s+/g, ' '), 46)))
+    if (rows.length) children.push(list(rows))
+    else children.push(note('暂无记忆，可以告诉 AI “记住……”'))
+    const pager = []
+    if (page > 0) pager.push(row('上一页', '‹', 'navigate', { active, page: page - 1 }))
+    if (page + 1 < pages) pager.push(row('下一页', '›', 'navigate', { active, page: page + 1 }))
+    if (pager.length) children.push(list(pager))
   }
+  return { type: 'stack', children }
 }
 
 export function apply(ctx) {
@@ -198,7 +220,7 @@ export function apply(ctx) {
 
   async function contextFor(text, signal) {
     try {
-      const context = await processDraft(storage, text, signal, Boolean(nativeStorage))
+      const context = await processDraft(await currentScope(storage), text, signal, Boolean(nativeStorage))
       return signal?.aborted ? '' : context
     } catch { return '' }
   }
@@ -223,21 +245,46 @@ export function apply(ctx) {
       if (context?.warning) return { allow: true, warning: context.warning }
       return context ? { allow: true, modifiedText: text + '\n\n' + context } : { allow: true }
     })
+    const navigation = new Map()
+    const slot = scope => scope?.sessionId || 'main'
+    function navigate(scope, nav) {
+      if (navigation.size >= 100) navigation.delete(navigation.keys().next().value)
+      navigation.set(slot(scope), nav)
+      nativeCtx.dshGo.refresh('memories', scope)
+    }
     nativeCtx.dshGo.panel('memories', {
-      view: async () => panelView(await listMemories(storage), await controls(storage)),
+      view: async scope => {
+        const state = await projects(storage)
+        const nav = navigation.get(slot(scope))
+        return panelView(await listMemories(scopeFor(storage, state.active)), await controls(storage), state,
+          nav?.active === state.active ? nav : {})
+      },
       actions: {
+        navigate: async (scope, event) => { navigate(scope, event.value) },
+        switchProject: async (scope, event) => {
+          const { name, active } = event.value
+          await selectProject(storage, name, active)
+          nativeCtx.dshGo.refresh('memories', scope)
+          return { toast: '已切换至' + (name || '默认空间') }
+        },
         ...Object.fromEntries(Object.keys(labels).map(key => [key, async scope => {
           const mode = await configure(storage, { [key]: !(await controls(storage))[key] })
           nativeCtx.dshGo.refresh('memories', scope)
           return { toast: labels[key] + (mode[key] ? '已开启' : '已关闭') }
         }])),
-        clearHistory: async () => {
-          await clearHistory(storage)
+        clearHistory: async (scope, event) => {
+          const { active } = await projects(storage)
+          if (event.value.active !== active || !navigation.get(slot(scope))?.confirmClear) return { toast: '请重新确认' }
+          await clearHistory(scopeFor(storage, active))
+          navigate(scope, { active, settings: true })
           return { toast: '已清空插件历史' }
         },
         delete: async (scope, event) => {
-          const deleted = await deleteMemory(storage, event?.value?.id)
-          nativeCtx.dshGo.refresh('memories', scope)
+          const { active } = await projects(storage)
+          const nav = navigation.get(slot(scope))
+          if (active !== event.value.active || nav?.detail !== event.value.id) return { toast: '请重新打开详情' }
+          const deleted = await deleteMemory(scopeFor(storage, active), event.value.id)
+          navigate(scope, { active, page: nav.page })
           return { toast: deleted ? '已删除' : '未找到该记忆' }
         }
       }

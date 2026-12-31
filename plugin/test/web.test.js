@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { createGuard, createWebHandlers } from '../lib/web.js'
+import { createGuard, createWebHandlers, registerWebRoutes } from '../lib/web.js'
 import { STORAGE_KEY } from '../lib/memory.js'
 import { createFileStorage } from '../lib/storage.js'
 
@@ -123,4 +123,19 @@ test('history can be reviewed and individually deleted, including legacy timesta
   assert.equal((await remove('123')).body.deleted, false)
   assert.deepEqual((await call(api.history)).body.entries.map(x => x.content), ['保留'])
   await assert.rejects(call(api.deleteHistoryEntry), /method/i)
+})
+
+test('stale mobile tabs cannot write or export after a project switch', async () => {
+  const db = fakeStorage()
+  const routes = {}
+  registerWebRoutes({ inject(_, fn) {
+    fn({ effect: cb => cb(), webServer: { register: r => { routes[r.path] = r.handler } } })
+  } }, () => db)
+  const api = suffix => routes['/dsh-gpt-memory/' + suffix]
+  const switched = await call(api('project'), { method: 'POST', body: { active: '', name: '火星' } })
+  assert.equal(switched.status, 200)
+  assert.equal((await call(api('memories'))).body.projects.active, '火星')
+  assert.equal((await call(api('save'), { method: 'POST', body: { title: '旧', content: '内容' } })).status, 409)
+  assert.equal((await call(api('export'))).status, 409)
+  assert.equal((await call(api('memories'))).body.memories.length, 0)
 })

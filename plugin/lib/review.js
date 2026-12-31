@@ -37,10 +37,19 @@ export async function reviewHistory(storage, request = fetch, signal) {
     if (typeof title !== 'string' || typeof content !== 'string' || !title.trim() || !content.trim() ||
         title.length > 100 || content.length > 1200 || SENSITIVE_PATTERN.test(title + ' ' + content)) return
     // Keep dated plans in the recap even when a model mislabels an old deadline as a trait.
-    if (category === 'profile' && /(?:发布计划|版本计划|计划发布|待办|截止日期|上线时间|发版日期|(?:周|星期|礼拜)[一二三四五六日天].{0,10}(?:发布|上线|交付)|(?:release date|deadline|scheduled for))/i.test(title + ' ' + content)) return
+    if (category === 'profile' && /(?:发版日期|发布时间|发布日期|发布计划|版本计划|计划发布|待办|截止日期|上线时间|发版日期|(?:周|星期|礼拜)[一二三四五六日天].{0,10}(?:发布|上线|交付)|(?:release date|deadline|scheduled for))/i.test(title + ' ' + content)) return
     rows.set(category + title.trim(), { category, title: title.trim(), content: content.trim(), importance: 3 })
   }
   if (Array.isArray(data?.facts)) for (const fact of data.facts.slice(0, 6)) add('profile', fact?.title, fact?.content)
-  add('recap', '近期进度与待办', data?.summary)
+  // A short recap can omit a deadline. Keep the latest scheduling clause
+  // verbatim for human review, never substitute a guessed date.
+  let summary = typeof data?.summary === 'string' ? data.summary.trim() : ''
+  const schedule = entries.flatMap(text => text.split(/[，,。；;\n]/)).findLast(clause =>
+    /发布|发版|上线|交付|截止|延期|推迟|取消/.test(clause))
+  const date = schedule?.match(/(?:星期|周|礼拜)[一二三四五六日天]|\d{1,2}月\d{1,2}[日号]|\d{4}-\d{2}-\d{2}/)?.[0]
+  if (date && schedule.length <= 160 && !/[?？]/.test(schedule) && !summary.includes(date)) {
+    summary = [summary.slice(0, 1000), '排期原文：' + schedule.trim()].filter(Boolean).join('\n')
+  }
+  add('recap', '近期进度与待办', summary)
   return [...rows.values()]
 }

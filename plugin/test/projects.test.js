@@ -83,3 +83,15 @@ test('misclassified release dates cannot become a lasting profile preference', a
   }) }))
   assert.deepEqual(rows.map(m => m.content), ['先跑测试', '周五发布'])
 })
+
+test('review keeps the latest explicit schedule when the model omits the date', async () => {
+  const db = new Map()
+  await configure(db, { history: true })
+  await processDraft(db, '项目周二发布')
+  await processDraft(db, '项目发版日期改为周五，下一步是验证手机界面')
+  const rows = await reviewHistory(db, async () => ({ ok: true, json: async () => ({
+    message: { content: JSON.stringify({ facts: [], summary: '下一步是验证手机界面' }) }
+  }) }))
+  assert.match(rows[0].content, /排期原文：项目发版日期改为周五/)
+  assert.doesNotMatch(rows[0].content, /周二/)
+})

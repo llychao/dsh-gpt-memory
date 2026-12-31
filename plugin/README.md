@@ -4,8 +4,10 @@
 
 
 A local-first long-term memory plugin for DSH and DSH-Go. It stores durable preferences, facts and project constraints, retrieves relevant memories before a new message is sent, and includes management pages in the DSH Web left sidebar and Settings.
-## 0.5.0-beta.1 mobile and project controls
+## 0.5.0-beta.2 mobile and project controls
 
+- Large native records are split across DSH-Go KV entries. Existing arrays remain readable. Updates require staging space within the plugin quota. Export a backup before downgrading because older versions cannot read chunk manifests.
+- Review requires an Ollama version supporting structured outputs. It can be cancelled and times out after three minutes.
 - Narrow Web panels stack editor fields. The native panel shows eight previews per page. Open a record before deleting it.
 - Create projects in Web settings and switch in either panel. Existing records stay in the default space. Each project has separate memories, history and backup operations. Settings and storage quotas are shared.
 - **Switching affects every chat in the current profile.** Finish pending calls and start a fresh chat after switching. Existing conversation context stays with the host. Projects do not enforce user access boundaries.

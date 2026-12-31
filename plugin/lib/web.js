@@ -102,7 +102,10 @@ export function createWebHandlers(getStorage, root = getStorage, state) {
     async review(req, res) {
       requireMethod(req, 'POST')
       await readJson(req)
-      json(res, 200, { ok: true, candidates: await reviewHistory(storage()) })
+      const controller = new AbortController()
+      res.once?.('close', () => controller.abort())
+      const candidates = await reviewHistory(storage(), fetch, controller.signal)
+      if (!controller.signal.aborted) json(res, 200, { ok: true, candidates })
     },
     async settings(req, res) {
       requireMethod(req, 'POST')
@@ -208,6 +211,7 @@ export function registerWebRoutes(ctx, getStorage) {
           const handlers = createWebHandlers(() => scoped, getStorage, state)
           await handlers[handler](req, res)
         } catch (error) {
+          if (res.destroyed) return
           const status = Number(error && error.status) || (error instanceof TypeError || error instanceof RangeError ? 400 : 500)
           json(res, status, { ok: false, error: String((error && error.message) || error) })
         }

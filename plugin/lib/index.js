@@ -2,7 +2,7 @@ import { currentScope, projects, scopeFor, selectProject } from './projects.js'
 import { controls, configure, clearHistory, processDraft } from './runtime.js'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { deleteMemory, importMemoryBackup, listMemories, saveMemory, searchMemories } from './memory.js'
-import { createFileStorage } from './storage.js'
+import { createFileStorage, nativeStore } from './storage.js'
 import { registerWebRoutes } from './web.js'
 
 export const name = 'dsh-gpt-memory'
@@ -239,7 +239,7 @@ export function apply(ctx) {
   })
 
   ctx.inject(['dshGo'], (nativeCtx) => {
-    nativeStorage = nativeCtx.dshGo.storage
+    nativeStorage = nativeStore(nativeCtx.dshGo.storage)
     nativeCtx.dshGo.onBeforeSend(async ({ text }, { signal } = {}) => {
       const context = await contextFor(text, signal)
       if (context?.warning) return { allow: true, warning: context.warning }

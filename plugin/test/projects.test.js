@@ -70,3 +70,16 @@ test('AI review uses bounded local input, rejects secrets and never writes witho
   await configure(db, { temporary: true })
   await assert.rejects(reviewHistory(db), /临时聊天/)
 })
+
+test('misclassified release dates cannot become a lasting profile preference', async () => {
+  const db = new Map()
+  await configure(db, { history: true })
+  await processDraft(db, '星河版本改为周五发布')
+  const rows = await reviewHistory(db, async () => ({ ok: true, json: async () => ({
+    message: { content: JSON.stringify({
+      facts: [{ title: '星河版本计划', content: '周二发布' }, { title: '工作偏好', content: '先跑测试' }],
+      summary: '周五发布'
+    }) }
+  }) }))
+  assert.deepEqual(rows.map(m => m.content), ['先跑测试', '周五发布'])
+})

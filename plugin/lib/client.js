@@ -122,14 +122,31 @@ window.__ModuleLoader__.load({
         } catch (err) { setError(err.message) }
         finally { setSaving(false) }
       }
+      const [reviewing, setReviewing] = useState(false)
+      const reviewAbort = useRef(null)
+      useEffect(() => () => reviewAbort.current?.abort(), [])
       const review = async () => {
+        const controller = new AbortController()
+        reviewAbort.current = controller
+        setReviewing(true)
+        setCandidates([])
         setSaving(true)
         try {
-          const result = await postJson('/review', {})
+          const result = await request('/review', {
+            method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+            body: '{}', signal: controller.signal
+          })
+          if (controller.signal.aborted) return
           setCandidates(result.candidates)
           flash(result.candidates.length ? '请核对候选内容，保存后才会生效' : '未找到适合保存的内容')
-        } catch (err) { setError(err.message) }
-        finally { setSaving(false) }
+        } catch (err) {
+          if (controller.signal.aborted) flash('已取消整理')
+          else setError(err.message)
+        } finally {
+          reviewAbort.current = null
+          setSaving(false)
+          setReviewing(false)
+        }
       }
       const [mode, setMode] = useState(null)
       const [historyRows, setHistoryRows] = useState(null)
@@ -403,7 +420,9 @@ window.__ModuleLoader__.load({
               onChange: () => updateMode({ [key]: !mode[key] }) }), ' ', title)),
           mode.saved && mode.history && !mode.temporary ? h('div', null,
             h('p', null, '将最近最多 12 条输入发送给本机 Ollama（qwen2.5:3b），生成画像候选与续聊摘要。'),
-            h(Button, { disabled: saving, onClick: review }, '整理近期输入'),
+            reviewing ? h('div', { role: 'status' }, '本机模型整理中，最长等待 3 分钟。 ',
+              h(Button, { onClick: () => reviewAbort.current?.abort() }, '取消整理'))
+              : h(Button, { disabled: saving, onClick: review }, '整理近期输入'),
             candidates.map((m,i) => h('p', { key: i }, m.title + ' · ' + m.content, ' ',
               h(Button, { onClick: () => startEdit({ ...m, id: '' }) }, '核对并编辑')))
           ) : null,
